@@ -1,0 +1,27 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Pengaturan;
+use Illuminate\Database\Seeder;
+
+class PengaturanSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $awal = [
+            'jam_buka' => '08:00',
+            'ambang_timer_kuning' => '5',
+            'ambang_timer_merah' => '10',
+            'token_telegram' => '',
+            'nomor_pesanan_terakhir' => '100',
+        ];
+
+        foreach ($awal as $kunci => $nilai) {
+            Pengaturan::updateOrCreate(
+                ['kunci' => $kunci],
+                ['nilai' => $nilai],
+            );
+        }
+    }
+}

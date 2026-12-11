@@ -1,31 +1,43 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+namespace App\Enums;
 
-return new class extends Migration
+enum Role: string
 {
-    public function up(): void
+    case Owner = 'owner';
+    case Kasir = 'kasir';
+    case Bukti = 'bukti';
+    case Barista = 'barista';
+    case Kitchen = 'kitchen';
+    case Pramusaji = 'pramusaji';
+    case Pegawai = 'pegawai';
+    case Ob = 'ob';
+    case Villa = 'villa';
+
+    public function label(): string
     {
-        Schema::create('pengguna', function (Blueprint $table) {
-            $table->id();
-            $table->string('nama');
-            $table->string('username')->unique();
-            $table->enum('role', [
-                'owner', 'kasir', 'bukti', 'barista', 'kitchen',
-                'pramusaji', 'pegawai', 'ob', 'villa',
-            ]);
-            $table->text('pin_terenkripsi');
-            $table->boolean('is_owner_utama')->default(false);
-            $table->boolean('akses_villa')->default(false);
-            $table->boolean('aktif')->default(true);
-            $table->timestamps();
-        });
+        return match ($this) {
+            self::Owner => 'Owner',
+            self::Kasir => 'Kasir',
+            self::Bukti => 'HP Kasir (Bukti)',
+            self::Barista => 'Barista',
+            self::Kitchen => 'Kitchen',
+            self::Pramusaji => 'Pramusaji',
+            self::Pegawai => 'Pegawai',
+            self::Ob => 'OB',
+            self::Villa => 'Villa',
+        };
     }
 
-    public function down(): void
+    public function ruteBeranda(): string
     {
-        Schema::dropIfExists('pengguna');
+        return match ($this) {
+            self::Kasir => 'pos.index',
+            self::Barista, self::Kitchen => 'dapur.index',
+            self::Pramusaji => 'antar.index',
+            self::Bukti => 'bukti.index',
+            self::Owner => 'owner.dashboard',
+            self::Pegawai, self::Ob, self::Villa => 'checklist.index',
+        };
     }
-};
+}

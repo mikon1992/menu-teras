@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\Pengguna;
+use App\Policies\PenggunaPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureGatesAndPolicies();
     }
 
     /**
@@ -36,15 +39,14 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands(
             app()->isProduction(),
         );
+    }
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : null,
-        );
+    protected function configureGatesAndPolicies(): void
+    {
+        Gate::policy(Pengguna::class, PenggunaPolicy::class);
+
+        Gate::define('owner-utama', fn (Pengguna $pengguna): bool => $pengguna->aktif && $pengguna->is_owner_utama);
+
+        Gate::define('akses-villa', fn (Pengguna $pengguna): bool => $pengguna->aktif && $pengguna->akses_villa);
     }
 }
