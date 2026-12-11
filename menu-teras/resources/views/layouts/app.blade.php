@@ -63,6 +63,9 @@
                                 <a href="{{ route('keuangan.index') }}" class="hover:text-stone-900">
                                     Keuangan
                                 </a>
+                                <a href="{{ route('laporan.index') }}" class="hover:text-stone-900">
+                                    Laporan
+                                </a>
                                 <a href="{{ route('log.index') }}" class="hover:text-stone-900">
                                     Log & Troubleshooting
                                 </a>

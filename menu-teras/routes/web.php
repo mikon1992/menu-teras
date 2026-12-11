@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardOwnerController;
 use App\Http\Controllers\KasController;
 use App\Http\Controllers\KelolaMenuController;
 use App\Http\Controllers\KeuanganController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MenuPublikController;
 use App\Http\Controllers\PosController;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/', [MenuPublikController::class, 'index'])->name('home');
+    Route::post('/masukan', [MenuPublikController::class, 'simpanMasukan'])->name('publik.masukan.store');
     Route::post('/pesanan', [MenuPublikController::class, 'store'])->name('publik.pesanan.store');
     Route::get('/pesanan/{pesanan}', [MenuPublikController::class, 'show'])->name('publik.pesanan.show');
     Route::put('/pesanan/{pesanan}', [MenuPublikController::class, 'update'])->name('publik.pesanan.update');
@@ -94,6 +96,21 @@ Route::middleware(['auth', 'aktif'])->group(function () {
             Route::post('/bahan/{bahan}/koreksi', [StokController::class, 'koreksiStok'])->name('bahan.koreksi');
             Route::post('/resep/{menuItem}', [StokController::class, 'simpanResep'])->name('resep.store');
             Route::delete('/resep/{menuItem}/{bahan}', [StokController::class, 'hapusResep'])->name('resep.destroy');
+        });
+
+    Route::prefix('owner/laporan')
+        ->middleware('role:owner')
+        ->name('laporan.')
+        ->group(function () {
+            Route::get('/', [LaporanController::class, 'index'])->name('index');
+            Route::get('/laba-rugi/pdf', [LaporanController::class, 'labaRugiPdf'])->name('laba-rugi.pdf');
+            Route::get('/laba-rugi/excel', [LaporanController::class, 'labaRugiExcel'])->name('laba-rugi.excel');
+            Route::get('/arus-kas/pdf', [LaporanController::class, 'arusKasPdf'])->name('arus-kas.pdf');
+            Route::get('/arus-kas/excel', [LaporanController::class, 'arusKasExcel'])->name('arus-kas.excel');
+            Route::get('/analitik/pdf', [LaporanController::class, 'analitikPdf'])->name('analitik.pdf');
+            Route::get('/analitik/excel', [LaporanController::class, 'analitikExcel'])->name('analitik.excel');
+            Route::get('/selisih-kas/excel', [LaporanController::class, 'selisihKasExcel'])->name('selisih-kas.excel');
+            Route::get('/stok-hpp/excel', [LaporanController::class, 'stokHppExcel'])->name('stok-hpp.excel');
         });
 
     Route::prefix('owner/log')

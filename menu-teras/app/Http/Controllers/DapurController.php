@@ -11,6 +11,7 @@ use App\Models\ItemPesanan;
 use App\Models\Pengaturan;
 use App\Models\Pengguna;
 use App\Models\Tiket;
+use App\Models\Ulasan;
 use App\Services\TicketService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -146,6 +147,34 @@ class DapurController extends Controller
             ->values()
             ->all();
 
+        $masukanQuery = Ulasan::query()
+            ->with(['itemPesanan.pesanan.meja', 'itemPesanan.menuItem'])
+            ->orderByDesc('id');
+
+        if ($pengguna->role !== Role::Owner) {
+            $masukanQuery->whereHas(
+                'itemPesanan.menuItem',
+                fn ($q) => $q->where('stasiun', $stasiun->value),
+            );
+        }
+
+        $masukanList = $masukanQuery
+            ->limit(30)
+            ->get()
+            ->map(fn (Ulasan $ulasan): array => [
+                'id' => $ulasan->id,
+                'nomor_pesanan' => $ulasan->itemPesanan->pesanan->nomor_pesanan,
+                'meja' => $ulasan->itemPesanan->pesanan->meja->nomor,
+                'nama_item' => $ulasan->itemPesanan->nama_item,
+                'nama_varian' => $ulasan->itemPesanan->nama_varian,
+                'stasiun' => $ulasan->itemPesanan->menuItem->stasiun->value,
+                'rating' => $ulasan->rating,
+                'komentar' => $ulasan->komentar,
+                'waktu' => $ulasan->created_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '',
+            ])
+            ->values()
+            ->all();
+
         return [
             'stasiun' => $stasiun->value,
             'label_stasiun' => $stasiun === Stasiun::Barista ? 'Barista (Lt. 2)' : 'Kitchen (Lt. 1)',
@@ -153,6 +182,7 @@ class DapurController extends Controller
             'ambang_merah' => $ambangMerah,
             'server_now' => $sekarang->toIso8601String(),
             'tiket' => $tiketList,
+            'masukan' => $masukanList,
         ];
     }
 }

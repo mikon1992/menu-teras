@@ -53,8 +53,11 @@
             </p>
         </div>
 
-        <div id="panel-masukan" class="hidden rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-500">
-            Tab Masukan masih kosong — ulasan pelanggan akan ditampilkan di sini pada pembaruan berikutnya.
+        <div id="panel-masukan" class="hidden space-y-3">
+            <div id="daftar-masukan-dapur" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <p id="masukan-kosong" class="hidden rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+                Belum ada masukan pelanggan untuk stasiun ini.
+            </p>
         </div>
     </div>
 
@@ -255,6 +258,7 @@
 
                     state = dataBaru;
                     renderKartu();
+                    renderMasukan();
 
                     if (adaTiketBaru) {
                         mainkanAlarmDapur('baru');
@@ -264,7 +268,46 @@
                 }
             }
 
+            function renderMasukan() {
+                const listEl = document.getElementById('daftar-masukan-dapur');
+                const emptyEl = document.getElementById('masukan-kosong');
+                if (!listEl || !emptyEl) return;
+
+                listEl.innerHTML = '';
+                const masukan = state.masukan || [];
+
+                if (masukan.length === 0) {
+                    emptyEl.classList.remove('hidden');
+                    return;
+                }
+                emptyEl.classList.add('hidden');
+
+                masukan.forEach((m) => {
+                    const card = document.createElement('div');
+                    card.className = 'rounded-xl border border-stone-200 bg-white p-4 space-y-2';
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="font-medium text-stone-900">
+                                    ${m.nama_item}${m.nama_varian ? ` (${m.nama_varian})` : ''}
+                                </div>
+                                <div class="text-xs text-stone-500 font-mono">
+                                    ${m.nomor_pesanan} · Meja ${m.meja} · ${m.stasiun.toUpperCase()}
+                                </div>
+                            </div>
+                            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                                ${m.rating}/5
+                            </span>
+                        </div>
+                        ${m.komentar ? `<p class="text-sm text-stone-700">"${m.komentar}"</p>` : ''}
+                        <div class="text-[11px] text-stone-400 font-mono">${m.waktu} WIB</div>
+                    `;
+                    listEl.appendChild(card);
+                });
+            }
+
             renderKartu();
+            renderMasukan();
             setInterval(renderKartu, 1000);
             setInterval(muatUlang, 4000);
         })();
