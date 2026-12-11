@@ -5,6 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $menu_item_id
+ * @property int $bahan_id
+ * @property string $jumlah_pakai
+ */
 class Resep extends Model
 {
     protected $table = 'resep';

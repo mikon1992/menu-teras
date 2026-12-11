@@ -57,6 +57,9 @@
                                 <a href="{{ route('menu.index') }}" class="hover:text-stone-900">
                                     Kelola Menu
                                 </a>
+                                <a href="{{ route('stok.index') }}" class="hover:text-stone-900">
+                                    Stok & Resep
+                                </a>
                                 <a href="{{ route('keuangan.index') }}" class="hover:text-stone-900">
                                     Keuangan
                                 </a>

@@ -5,12 +5,14 @@ use App\Http\Controllers\AntarController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuktiTransferController;
 use App\Http\Controllers\DapurController;
+use App\Http\Controllers\DashboardOwnerController;
 use App\Http\Controllers\KasController;
 use App\Http\Controllers\KelolaMenuController;
 use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MenuPublikController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\StokController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function () {
@@ -80,6 +82,20 @@ Route::middleware(['auth', 'aktif'])->group(function () {
             Route::post('/{transaksiKeuangan}/void', [KeuanganController::class, 'void'])->name('void');
         });
 
+    Route::prefix('owner/stok')
+        ->middleware('role:owner')
+        ->name('stok.')
+        ->group(function () {
+            Route::get('/', [StokController::class, 'index'])->name('index');
+            Route::post('/bahan', [StokController::class, 'storeBahan'])->name('bahan.store');
+            Route::put('/bahan/{bahan}', [StokController::class, 'updateBahan'])->name('bahan.update');
+            Route::delete('/bahan/{bahan}', [StokController::class, 'destroyBahan'])->name('bahan.destroy');
+            Route::post('/bahan/{bahan}/masuk', [StokController::class, 'stokMasuk'])->name('bahan.masuk');
+            Route::post('/bahan/{bahan}/koreksi', [StokController::class, 'koreksiStok'])->name('bahan.koreksi');
+            Route::post('/resep/{menuItem}', [StokController::class, 'simpanResep'])->name('resep.store');
+            Route::delete('/resep/{menuItem}/{bahan}', [StokController::class, 'hapusResep'])->name('resep.destroy');
+        });
+
     Route::prefix('owner/log')
         ->middleware('role:owner')
         ->name('log.')
@@ -117,10 +133,9 @@ Route::middleware(['auth', 'aktif'])->group(function () {
             Route::get('/{buktiTransfer}/file', [BuktiTransferController::class, 'lihatFile'])->name('file');
         });
 
-    Route::view('/owner/dashboard', 'placeholder', [
-        'judul' => 'Dashboard Owner',
-        'deskripsi' => 'Ringkasan operasional, laporan, dan pengaturan Menu Teras.',
-    ])->middleware('role:owner')->name('owner.dashboard');
+    Route::get('/owner/dashboard', [DashboardOwnerController::class, 'index'])
+        ->middleware('role:owner')
+        ->name('owner.dashboard');
 
     Route::view('/checklist', 'placeholder', [
         'judul' => 'Checklist Tugas',

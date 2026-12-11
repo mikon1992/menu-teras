@@ -485,7 +485,7 @@ class OrderService
      */
     protected function setelahKonfirmasi(Pesanan $pesanan): void
     {
-        // Hook untuk StockService & TelegramService pada prompt berikutnya.
+        app(StockService::class)->potong($pesanan);
     }
 
     /**
@@ -494,6 +494,8 @@ class OrderService
      */
     protected function setelahBatal(Pesanan $pesanan, bool $kembalikanStok): void
     {
-        // Hook untuk StockService::kembalikanStok($pesanan) pada prompt berikutnya.
+        if ($kembalikanStok) {
+            app(StockService::class)->kembalikan($pesanan);
+        }
     }
 }
