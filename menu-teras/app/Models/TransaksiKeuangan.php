@@ -4,9 +4,22 @@ namespace App\Models;
 
 use App\Enums\JenisTransaksiKeuangan;
 use App\Enums\SumberDana;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property JenisTransaksiKeuangan $jenis
+ * @property SumberDana $sumber_dana
+ * @property int $jumlah
+ * @property string $keterangan
+ * @property ?int $sesi_kas_id
+ * @property int $dicatat_oleh
+ * @property bool $is_uji
+ * @property ?CarbonImmutable $dibatalkan_pada
+ * @property ?string $alasan_void
+ */
 class TransaksiKeuangan extends Model
 {
     protected $table = 'transaksi_keuangan';

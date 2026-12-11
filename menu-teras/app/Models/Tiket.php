@@ -4,10 +4,29 @@ namespace App\Models;
 
 use App\Enums\Stasiun;
 use App\Enums\StatusTiket;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $pesanan_id
+ * @property Stasiun $stasiun
+ * @property StatusTiket $status
+ * @property ?CarbonImmutable $waktu_baru
+ * @property ?CarbonImmutable $waktu_diterima
+ * @property ?CarbonImmutable $waktu_diproses
+ * @property ?CarbonImmutable $waktu_siap
+ * @property ?CarbonImmutable $waktu_diantar
+ * @property-read Pesanan $pesanan
+ * @property ?CarbonImmutable $waktu_baru
+ * @property ?CarbonImmutable $waktu_diterima
+ * @property ?CarbonImmutable $waktu_diproses
+ * @property ?CarbonImmutable $waktu_siap
+ * @property ?CarbonImmutable $waktu_diantar
+ * @property-read Pesanan $pesanan
+ */
 class Tiket extends Model
 {
     protected $table = 'tiket';

@@ -3,7 +3,12 @@
 namespace App\Providers;
 
 use App\Models\Pengguna;
+use App\Models\Pesanan;
+use App\Models\Tiket;
+use App\Observers\TiketObserver;
 use App\Policies\PenggunaPolicy;
+use App\Policies\PesananPolicy;
+use App\Policies\TiketPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
     protected function configureGatesAndPolicies(): void
     {
         Gate::policy(Pengguna::class, PenggunaPolicy::class);
+        Gate::policy(Pesanan::class, PesananPolicy::class);
+        Gate::policy(Tiket::class, TiketPolicy::class);
+
+        Tiket::observe(TiketObserver::class);
 
         Gate::define('owner-utama', fn (Pengguna $pengguna): bool => $pengguna->aktif && $pengguna->is_owner_utama);
 

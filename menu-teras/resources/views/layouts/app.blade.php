@@ -26,6 +26,45 @@
                                 Beranda
                             </a>
 
+                            @if (in_array(auth()->user()->role->value, ['kasir', 'owner'], true))
+                                <a href="{{ route('pos.index') }}" class="hover:text-stone-900">
+                                    POS Kasir
+                                </a>
+                                <a href="{{ route('kas.index') }}" class="hover:text-stone-900">
+                                    Kas Laci
+                                </a>
+                            @endif
+
+                            @if (in_array(auth()->user()->role->value, ['bukti', 'kasir', 'owner'], true))
+                                <a href="{{ route('bukti.index') }}" class="hover:text-stone-900">
+                                    Bukti Transfer
+                                </a>
+                            @endif
+
+                            @if (in_array(auth()->user()->role->value, ['barista', 'kitchen', 'owner'], true))
+                                <a href="{{ route('dapur.index') }}" class="hover:text-stone-900">
+                                    Layar Dapur
+                                </a>
+                            @endif
+
+                            @if (in_array(auth()->user()->role->value, ['pramusaji', 'owner'], true))
+                                <a href="{{ route('antar.index') }}" class="hover:text-stone-900">
+                                    Antrean Antar
+                                </a>
+                            @endif
+
+                            @if (auth()->user()->role->value === 'owner')
+                                <a href="{{ route('menu.index') }}" class="hover:text-stone-900">
+                                    Kelola Menu
+                                </a>
+                                <a href="{{ route('keuangan.index') }}" class="hover:text-stone-900">
+                                    Keuangan
+                                </a>
+                                <a href="{{ route('log.index') }}" class="hover:text-stone-900">
+                                    Log & Troubleshooting
+                                </a>
+                            @endif
+
                             @can('owner-utama')
                                 <a href="{{ route('akun.index') }}" class="hover:text-stone-900">
                                     Kelola Akun

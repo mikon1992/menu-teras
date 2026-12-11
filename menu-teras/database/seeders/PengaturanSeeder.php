@@ -13,6 +13,7 @@ class PengaturanSeeder extends Seeder
             'jam_buka' => '08:00',
             'ambang_timer_kuning' => '5',
             'ambang_timer_merah' => '10',
+            'ambang_pesanan_nyangkut' => '15',
             'token_telegram' => '',
             'nomor_pesanan_terakhir' => '100',
         ];

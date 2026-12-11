@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $kategori_id
+ * @property string $nama
+ * @property int $harga
+ * @property Stasiun $stasiun
+ * @property bool $sold_out
+ * @property bool $aktif
+ */
 class MenuItem extends Model
 {
     protected $table = 'menu_item';

@@ -6,6 +6,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property int $id
+ * @property int $pesanan_id
+ * @property ?int $tiket_id
+ * @property int $menu_item_id
+ * @property ?int $varian_id
+ * @property string $nama_item
+ * @property ?string $nama_varian
+ * @property int $jumlah
+ * @property int $harga_satuan
+ * @property ?string $catatan
+ * @property-read MenuItem $menuItem
+ */
 class ItemPesanan extends Model
 {
     protected $table = 'item_pesanan';

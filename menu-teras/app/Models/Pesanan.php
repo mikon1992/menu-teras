@@ -6,10 +6,28 @@ use App\Enums\MetodeBayar;
 use App\Enums\StatusBayar;
 use App\Enums\StatusPesanan;
 use App\Enums\SumberPesanan;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $nomor_pesanan
+ * @property int $meja_id
+ * @property string $nama_pemesan
+ * @property SumberPesanan $sumber
+ * @property StatusPesanan $status
+ * @property StatusBayar $status_bayar
+ * @property ?MetodeBayar $metode_bayar
+ * @property int $total
+ * @property ?int $sesi_kas_id
+ * @property ?int $dibuat_oleh
+ * @property ?string $alasan_batal
+ * @property bool $is_uji
+ * @property ?CarbonImmutable $created_at
+ * @property ?CarbonImmutable $updated_at
+ */
 class Pesanan extends Model
 {
     protected $table = 'pesanan';

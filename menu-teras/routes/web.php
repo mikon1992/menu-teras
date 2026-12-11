@@ -1,10 +1,25 @@
 <?php
 
 use App\Http\Controllers\AkunController;
+use App\Http\Controllers\AntarController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BuktiTransferController;
+use App\Http\Controllers\DapurController;
+use App\Http\Controllers\KasController;
+use App\Http\Controllers\KelolaMenuController;
+use App\Http\Controllers\KeuanganController;
+use App\Http\Controllers\LogController;
+use App\Http\Controllers\MenuPublikController;
+use App\Http\Controllers\PosController;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/', [MenuPublikController::class, 'index'])->name('home');
+    Route::post('/pesanan', [MenuPublikController::class, 'store'])->name('publik.pesanan.store');
+    Route::get('/pesanan/{pesanan}', [MenuPublikController::class, 'show'])->name('publik.pesanan.show');
+    Route::put('/pesanan/{pesanan}', [MenuPublikController::class, 'update'])->name('publik.pesanan.update');
+    Route::post('/pesanan/{pesanan}/batal', [MenuPublikController::class, 'batal'])->name('publik.pesanan.batal');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'tampilkanLogin'])->name('login');
@@ -16,25 +31,91 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware(['auth', 'aktif'])->group(function () {
-    Route::view('/pos', 'placeholder', [
-        'judul' => 'POS Kasir',
-        'deskripsi' => 'Halaman kasir untuk menerima pesanan, pembayaran, dan sesi kas.',
-    ])->middleware('role:kasir,owner')->name('pos.index');
+    Route::prefix('pos')
+        ->middleware('role:kasir,owner')
+        ->name('pos.')
+        ->group(function () {
+            Route::get('/', [PosController::class, 'index'])->name('index');
+            Route::post('/pesanan', [PosController::class, 'store'])->name('store');
+            Route::post('/pesanan/{pesanan}/konfirmasi', [PosController::class, 'konfirmasi'])->name('pesanan.konfirmasi');
+            Route::get('/pesanan/{pesanan}/ubah', [PosController::class, 'edit'])->name('pesanan.edit');
+            Route::put('/pesanan/{pesanan}', [PosController::class, 'update'])->name('pesanan.update');
+            Route::post('/pesanan/{pesanan}/batal', [PosController::class, 'batal'])->name('pesanan.batal');
+            Route::post('/pesanan/{pesanan}/bayar', [PosController::class, 'bayar'])->name('pesanan.bayar');
+            Route::patch('/menu/{menuItem}/sold-out', [PosController::class, 'toggleSoldOut'])->name('menu.sold-out');
+        });
 
-    Route::view('/dapur', 'placeholder', [
-        'judul' => 'Layar Dapur & Barista',
-        'deskripsi' => 'Layar antrean tiket pesanan untuk stasiun Barista dan Kitchen.',
-    ])->middleware('role:barista,kitchen,owner')->name('dapur.index');
+    Route::prefix('pos/kas')
+        ->middleware('role:kasir,owner')
+        ->name('kas.')
+        ->group(function () {
+            Route::get('/', [KasController::class, 'index'])->name('index');
+            Route::post('/buka', [KasController::class, 'buka'])->name('buka');
+            Route::post('/{sesiKas}/tutup', [KasController::class, 'tutup'])->name('tutup');
+        });
 
-    Route::view('/antar', 'placeholder', [
-        'judul' => 'Antrean Antar Pramusaji',
-        'deskripsi' => 'Daftar pesanan siap antar ke meja pelanggan.',
-    ])->middleware('role:pramusaji,owner')->name('antar.index');
+    Route::prefix('owner/menu')
+        ->middleware('role:owner')
+        ->name('menu.')
+        ->group(function () {
+            Route::get('/', [KelolaMenuController::class, 'index'])->name('index');
+            Route::put('/jam-buka', [KelolaMenuController::class, 'updateJamBuka'])->name('jam-buka');
+            Route::post('/kategori', [KelolaMenuController::class, 'storeKategori'])->name('kategori.store');
+            Route::put('/kategori/{kategori}', [KelolaMenuController::class, 'updateKategori'])->name('kategori.update');
+            Route::delete('/kategori/{kategori}', [KelolaMenuController::class, 'destroyKategori'])->name('kategori.destroy');
+            Route::post('/item', [KelolaMenuController::class, 'storeItem'])->name('item.store');
+            Route::put('/item/{menuItem}', [KelolaMenuController::class, 'updateItem'])->name('item.update');
+            Route::delete('/item/{menuItem}', [KelolaMenuController::class, 'destroyItem'])->name('item.destroy');
+            Route::post('/item/{menuItem}/varian', [KelolaMenuController::class, 'storeVarian'])->name('varian.store');
+            Route::put('/varian/{varian}', [KelolaMenuController::class, 'updateVarian'])->name('varian.update');
+            Route::delete('/varian/{varian}', [KelolaMenuController::class, 'destroyVarian'])->name('varian.destroy');
+        });
 
-    Route::view('/bukti', 'placeholder', [
-        'judul' => 'Unggah Bukti Transfer',
-        'deskripsi' => 'Halaman HP Kasir untuk mengunggah bukti pembayaran transfer.',
-    ])->middleware('role:bukti,kasir,owner')->name('bukti.index');
+    Route::prefix('owner/keuangan')
+        ->middleware('role:owner')
+        ->name('keuangan.')
+        ->group(function () {
+            Route::get('/', [KeuanganController::class, 'index'])->name('index');
+            Route::post('/', [KeuanganController::class, 'store'])->name('store');
+            Route::post('/{transaksiKeuangan}/void', [KeuanganController::class, 'void'])->name('void');
+        });
+
+    Route::prefix('owner/log')
+        ->middleware('role:owner')
+        ->name('log.')
+        ->group(function () {
+            Route::get('/', [LogController::class, 'index'])->name('index');
+            Route::get('/pesanan/{pesanan}', [LogController::class, 'timeline'])->name('timeline');
+            Route::put('/ambang', [LogController::class, 'updateAmbang'])->name('ambang');
+            Route::post('/pesanan/{pesanan}/void', [LogController::class, 'voidPesanan'])->name('void');
+        });
+
+    Route::prefix('dapur')
+        ->middleware('role:barista,kitchen,owner')
+        ->name('dapur.')
+        ->group(function () {
+            Route::get('/', [DapurController::class, 'index'])->name('index');
+            Route::get('/tiket', [DapurController::class, 'tiketJson'])->name('tiket');
+            Route::post('/tiket/{tiket}/status', [DapurController::class, 'ubahStatus'])->name('tiket.status');
+        });
+
+    Route::prefix('antar')
+        ->middleware('role:pramusaji,owner')
+        ->name('antar.')
+        ->group(function () {
+            Route::get('/', [AntarController::class, 'index'])->name('index');
+            Route::get('/tiket', [AntarController::class, 'tiketJson'])->name('tiket');
+            Route::post('/tiket/{tiket}/diantar', [AntarController::class, 'tandaiDiantar'])->name('tiket.diantar');
+        });
+
+    Route::prefix('bukti')
+        ->middleware('role:bukti,kasir,owner')
+        ->name('bukti.')
+        ->group(function () {
+            Route::get('/', [BuktiTransferController::class, 'index'])->name('index');
+            Route::post('/', [BuktiTransferController::class, 'store'])->name('store');
+            Route::get('/{buktiTransfer}/file', [BuktiTransferController::class, 'lihatFile'])->name('file');
+        });
 
     Route::view('/owner/dashboard', 'placeholder', [
         'judul' => 'Dashboard Owner',

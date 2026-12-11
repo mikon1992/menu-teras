@@ -2,10 +2,21 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property int $kasir_id
+ * @property int $modal_awal
+ * @property ?int $uang_fisik
+ * @property ?int $selisih
+ * @property CarbonImmutable $waktu_buka
+ * @property ?CarbonImmutable $waktu_tutup
+ * @property bool $is_uji
+ */
 class SesiKas extends Model
 {
     protected $table = 'sesi_kas';
