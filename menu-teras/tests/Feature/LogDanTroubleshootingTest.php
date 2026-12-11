@@ -166,7 +166,7 @@ class LogDanTroubleshootingTest extends TestCase
             ->get(route('log.index'))
             ->assertOk()
             ->assertSee($pesananNyangkut->nomor_pesanan)
-            ->assertSee('Slot Telegram')
+            ->assertSee('Telegram:')
             ->assertViewHas('pesananNyangkut', fn ($list): bool => $list->contains('id', $pesananNyangkut->id)
                 && ! $list->contains('id', $pesananBaru->id));
 

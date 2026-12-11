@@ -4,6 +4,7 @@ use App\Http\Controllers\AkunController;
 use App\Http\Controllers\AntarController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuktiTransferController;
+use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\DapurController;
 use App\Http\Controllers\DashboardOwnerController;
 use App\Http\Controllers\KasController;
@@ -12,8 +13,11 @@ use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MenuPublikController;
+use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\SewaController;
 use App\Http\Controllers\StokController;
+use App\Http\Controllers\VillaController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function () {
@@ -113,6 +117,14 @@ Route::middleware(['auth', 'aktif'])->group(function () {
             Route::get('/stok-hpp/excel', [LaporanController::class, 'stokHppExcel'])->name('stok-hpp.excel');
         });
 
+    Route::prefix('owner/pengaturan')
+        ->middleware('role:owner')
+        ->name('pengaturan.')
+        ->group(function () {
+            Route::get('/', [PengaturanController::class, 'index'])->name('index');
+            Route::put('/', [PengaturanController::class, 'update'])->name('update');
+        });
+
     Route::prefix('owner/log')
         ->middleware('role:owner')
         ->name('log.')
@@ -154,15 +166,35 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         ->middleware('role:owner')
         ->name('owner.dashboard');
 
-    Route::view('/checklist', 'placeholder', [
-        'judul' => 'Checklist Tugas',
-        'deskripsi' => 'Daftar tugas operasional harian, pekanan, bulanan, dan per sewa.',
-    ])->middleware('role:pegawai,ob,villa,owner,kasir,bukti,barista,kitchen,pramusaji')->name('checklist.index');
+    Route::prefix('checklist')
+        ->middleware('role:pegawai,ob,villa,owner,kasir,bukti,barista,kitchen,pramusaji')
+        ->name('checklist.')
+        ->group(function () {
+            Route::get('/', [ChecklistController::class, 'index'])->name('index');
+            Route::post('/tugas', [ChecklistController::class, 'storeTugas'])->middleware('role:owner,kasir')->name('tugas.store');
+            Route::delete('/tugas/{tugas}', [ChecklistController::class, 'destroyTugas'])->middleware('role:owner')->name('tugas.destroy');
+            Route::post('/tugas/{tugas}/centang', [ChecklistController::class, 'centang'])->name('tugas.centang');
+            Route::post('/kerusakan', [ChecklistController::class, 'storeKerusakan'])->name('kerusakan.store');
+            Route::patch('/kerusakan/{laporanKerusakan}/status', [ChecklistController::class, 'updateStatusKerusakan'])->middleware('role:owner')->name('kerusakan.status');
+        });
 
-    Route::view('/villa', 'placeholder', [
-        'judul' => 'Modul Villa',
-        'deskripsi' => 'Pengelolaan sewa tempat dan operasional unit villa.',
-    ])->middleware('can:akses-villa')->name('villa.index');
+    Route::prefix('sewa')
+        ->middleware('role:kasir,owner')
+        ->name('sewa.')
+        ->group(function () {
+            Route::get('/', [SewaController::class, 'index'])->name('index');
+            Route::post('/', [SewaController::class, 'store'])->name('store');
+        });
+
+    Route::prefix('villa')
+        ->middleware('can:akses-villa')
+        ->name('villa.')
+        ->group(function () {
+            Route::get('/', [VillaController::class, 'index'])->name('index');
+            Route::post('/tugas', [VillaController::class, 'storeTugas'])->middleware('role:owner')->name('tugas.store');
+            Route::delete('/tugas/{tugas}', [VillaController::class, 'destroyTugas'])->middleware('role:owner')->name('tugas.destroy');
+            Route::post('/tugas/{tugas}/centang', [VillaController::class, 'centang'])->middleware('role:villa,owner')->name('tugas.centang');
+        });
 
     Route::prefix('owner/akun')
         ->middleware('can:owner-utama')

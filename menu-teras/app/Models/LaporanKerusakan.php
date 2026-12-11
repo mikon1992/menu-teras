@@ -6,6 +6,13 @@ use App\Enums\StatusLaporanKerusakan;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int $pelapor_id
+ * @property string $fasilitas
+ * @property string $deskripsi
+ * @property StatusLaporanKerusakan $status
+ */
 class LaporanKerusakan extends Model
 {
     protected $table = 'laporan_kerusakan';

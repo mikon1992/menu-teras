@@ -64,11 +64,13 @@
                                                 <span class="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">{{ $tiket->status->value }}</span>
                                                 <span class="text-stone-400">|</span>
                                                 <span class="text-stone-500">
-                                                    Slot Telegram:
+                                                    Telegram:
                                                     @if ($notif !== null)
-                                                        {{ $notif->status_kirim->value }} ({{ $notif->percobaan }}x)
+                                                        <span class="rounded px-1.5 py-0.5 font-medium {{ $notif->status_kirim->value === 'terkirim' ? 'bg-emerald-100 text-emerald-800' : ($notif->status_kirim->value === 'gagal' ? 'bg-rose-100 text-rose-800' : 'bg-stone-100 text-stone-700') }}">
+                                                            {{ $notif->grup->value }}: {{ $notif->status_kirim->value }} ({{ $notif->percobaan }}x)
+                                                        </span>
                                                     @else
-                                                        belum tersedia (menunggu modul Telegram)
+                                                        belum ada notifikasi
                                                     @endif
                                                 </span>
                                             </div>

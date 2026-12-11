@@ -15,6 +15,8 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    'backup_disk' => env('BACKUP_DISK', 'backup'),
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
@@ -43,6 +45,13 @@ return [
             'root' => storage_path('app/public'),
             'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/storage',
             'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
+        'backup' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_DISK_ROOT', '/var/backups/menu-teras'),
             'throw' => false,
             'report' => false,
         ],

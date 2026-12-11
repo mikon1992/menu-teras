@@ -33,7 +33,14 @@
                                 <a href="{{ route('kas.index') }}" class="hover:text-stone-900">
                                     Kas Laci
                                 </a>
+                                <a href="{{ route('sewa.index') }}" class="hover:text-stone-900">
+                                    Sewa Tempat
+                                </a>
                             @endif
+
+                            <a href="{{ route('checklist.index') }}" class="hover:text-stone-900">
+                                Checklist
+                            </a>
 
                             @if (in_array(auth()->user()->role->value, ['bukti', 'kasir', 'owner'], true))
                                 <a href="{{ route('bukti.index') }}" class="hover:text-stone-900">
@@ -65,6 +72,9 @@
                                 </a>
                                 <a href="{{ route('laporan.index') }}" class="hover:text-stone-900">
                                     Laporan
+                                </a>
+                                <a href="{{ route('pengaturan.index') }}" class="hover:text-stone-900">
+                                    Pengaturan
                                 </a>
                                 <a href="{{ route('log.index') }}" class="hover:text-stone-900">
                                     Log & Troubleshooting

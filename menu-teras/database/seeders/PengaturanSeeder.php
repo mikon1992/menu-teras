@@ -15,6 +15,10 @@ class PengaturanSeeder extends Seeder
             'ambang_timer_merah' => '10',
             'ambang_pesanan_nyangkut' => '15',
             'token_telegram' => '',
+            'telegram_chat_id_barista' => '',
+            'telegram_chat_id_kitchen' => '',
+            'telegram_chat_id_pramusaji' => '',
+            'telegram_chat_id_pengingat' => '',
             'nomor_pesanan_terakhir' => '100',
         ];
 

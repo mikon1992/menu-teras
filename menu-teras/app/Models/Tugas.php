@@ -6,6 +6,12 @@ use App\Enums\FrekuensiTugas;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $judul
+ * @property FrekuensiTugas $frekuensi
+ * @property string $role_target
+ */
 class Tugas extends Model
 {
     protected $table = 'tugas';

@@ -2,9 +2,17 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int $tugas_id
+ * @property int $pegawai_id
+ * @property CarbonImmutable $tanggal
+ * @property bool $selesai
+ */
 class IsianTugas extends Model
 {
     protected $table = 'isian_tugas';

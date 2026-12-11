@@ -7,6 +7,14 @@ use App\Enums\StatusKirimTelegram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property GrupTelegram $grup
+ * @property ?int $tiket_id
+ * @property string $pesan
+ * @property StatusKirimTelegram $status_kirim
+ * @property int $percobaan
+ */
 class NotifikasiTelegram extends Model
 {
     protected $table = 'notifikasi_telegram';

@@ -105,6 +105,21 @@ class PesananDanMenuTest extends TestCase
         ]);
     }
 
+    public function test_ac01_pelanggan_scan_qr_meja_tampil_menu_mobile_first_tanpa_login(): void
+    {
+        $this->assertGuest();
+
+        $this->get('/?meja=QR-MEJA-01')
+            ->assertOk()
+            ->assertSee('Meja 1')
+            ->assertSee('08:00')
+            ->assertSee('Minuman &amp; Makanan', false)
+            ->assertSee('Es Kopi Susu')
+            ->assertSee('Large')
+            ->assertSee('Nasi Goreng Teras')
+            ->assertSee('Kirim Pesanan');
+    }
+
     public function test_ac02_halaman_publik_meja_tidak_dikenal_dan_tampilan_menu_sold_out(): void
     {
         $this->get('/?meja=TIDAK-ADA')

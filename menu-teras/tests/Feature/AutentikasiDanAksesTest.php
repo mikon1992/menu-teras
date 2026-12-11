@@ -155,7 +155,7 @@ class AutentikasiDanAksesTest extends TestCase
             ->assertOk();
     }
 
-    public function test_owner_utama_dapat_kelola_akun_lihat_pin_dan_nonaktifkan_pengguna(): void
+    public function test_ac25_owner_utama_dapat_kelola_akun_lihat_pin_dan_nonaktifkan_pengguna(): void
     {
         $ownerUtama = $this->buatPengguna(
             Role::Owner,
