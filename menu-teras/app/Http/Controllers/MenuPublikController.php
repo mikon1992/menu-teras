@@ -21,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -43,7 +44,6 @@ class MenuPublikController extends Controller
             if ($kodeMeja !== '') {
                 $meja = Meja::query()
                     ->where('kode_qr', $kodeMeja)
-                    ->orWhere('nomor', $kodeMeja)
                     ->first();
             }
 
@@ -58,6 +58,7 @@ class MenuPublikController extends Controller
                 ->orderBy('urutan')
                 ->with(['menuItems' => function ($query): void {
                     $query->where('aktif', true)
+                        ->orderBy('urutan')
                         ->orderBy('nama')
                         ->with('varian');
                 }])
@@ -75,7 +76,7 @@ class MenuPublikController extends Controller
 
     public function store(SimpanPesananPublikRequest $request, OrderService $orderService): RedirectResponse
     {
-        $meja = Meja::query()->findOrFail($request->integer('meja_id'));
+        $meja = $request->meja();
 
         /** @var array<int, array{menu_item_id: int, varian_id?: int|null, jumlah: int, catatan?: string|null}> $items */
         $items = $request->validated('items');
@@ -87,6 +88,10 @@ class MenuPublikController extends Controller
             sumber: SumberPesanan::Qr,
         );
 
+        if (blank($pesanan->token_publik)) {
+            $pesanan->update(['token_publik' => Str::random(48)]);
+        }
+
         /** @var array<int, int> $riwayat */
         $riwayat = $request->session()->get('pesanan_qr_ids', []);
         $riwayat[] = $pesanan->id;
@@ -97,8 +102,10 @@ class MenuPublikController extends Controller
             ->with('sukses', "Pesanan {$pesanan->nomor_pesanan} berhasil dikirim.");
     }
 
-    public function show(Request $request, Pesanan $pesanan): View
+    public function show(Request $request, string $value): View
     {
+        $pesanan = $this->resolvePesanan($value);
+
         $this->pastikanMilikSesi($request, $pesanan);
 
         $pesanan->load(['meja', 'itemPesanan', 'tiket']);
@@ -115,8 +122,10 @@ class MenuPublikController extends Controller
         ]);
     }
 
-    public function update(UbahPesananPublikRequest $request, Pesanan $pesanan, OrderService $orderService): RedirectResponse
+    public function update(UbahPesananPublikRequest $request, string $value, OrderService $orderService): RedirectResponse
     {
+        $pesanan = $this->resolvePesanan($value);
+
         /** @var array<int, array{menu_item_id: int, varian_id?: int|null, jumlah: int, catatan?: string|null}> $items */
         $items = $request->validated('items');
 
@@ -131,8 +140,9 @@ class MenuPublikController extends Controller
             ->with('sukses', 'Pesanan berhasil diperbarui.');
     }
 
-    public function batal(Request $request, Pesanan $pesanan, OrderService $orderService): RedirectResponse
+    public function batal(Request $request, string $value, OrderService $orderService): RedirectResponse
     {
+        $pesanan = $this->resolvePesanan($value);
         $this->pastikanMilikSesi($request, $pesanan);
         Gate::forUser(null)->authorize('batal', $pesanan);
 
@@ -236,6 +246,19 @@ class MenuPublikController extends Controller
             'pesanan' => $pesanan,
             'itemDiantar' => $itemDiantar,
         ]);
+    }
+
+    private function resolvePesanan(string $value): Pesanan
+    {
+        $pesanan = ctype_digit($value)
+            ? Pesanan::query()->where('id', (int) $value)->first()
+            : Pesanan::query()->where('token_publik', $value)->first();
+
+        if ($pesanan === null) {
+            abort(404);
+        }
+
+        return $pesanan;
     }
 
     private function pastikanMilikSesi(Request $request, Pesanan $pesanan): void

@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Stasiun;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * @property int $id
+ * @property int $kategori_id
+ * @property string $nama
+ * @property int $harga
+ * @property Stasiun $stasiun
+ * @property bool $sold_out
+ * @property bool $aktif
+ */
+class MenuItem extends Model
+{
+    protected $table = 'menu_item';
+
+    protected $fillable = [
+        'kategori_id',
+        'nama',
+        'harga',
+        'stasiun',
+        'sold_out',
+        'aktif',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'harga' => 'integer',
+            'stasiun' => Stasiun::class,
+            'sold_out' => 'boolean',
+            'aktif' => 'boolean',
+        ];
+    }
+
+    /** @return BelongsTo<KategoriMenu, $this> */
+    public function kategori(): BelongsTo
+    {
+        return $this->belongsTo(KategoriMenu::class, 'kategori_id');
+    }
+
+    /** @return HasMany<VarianMenu, $this> */
+    public function varian(): HasMany
+    {
+        return $this->hasMany(VarianMenu::class, 'menu_item_id');
+    }
+
+    /** @return HasMany<ItemPesanan, $this> */
+    public function itemPesanan(): HasMany
+    {
+        return $this->hasMany(ItemPesanan::class, 'menu_item_id');
+    }
+
+    /** @return HasMany<Resep, $this> */
+    public function resep(): HasMany
+    {
+        return $this->hasMany(Resep::class, 'menu_item_id');
+    }
+
+    /** @return BelongsToMany<Bahan, $this> */
+    public function bahan(): BelongsToMany
+    {
+        return $this->belongsToMany(Bahan::class, 'resep', 'menu_item_id', 'bahan_id')
+            ->withPivot('jumlah_pakai');
+    }
+}

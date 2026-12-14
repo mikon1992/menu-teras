@@ -19,4 +19,9 @@ class Meja extends Model
     {
         return $this->hasMany(Pesanan::class, 'meja_id');
     }
+
+    public function urlQr(): string
+    {
+        return rtrim((string) config('app.url'), '/').'/?meja='.$this->kode_qr;
+    }
 }

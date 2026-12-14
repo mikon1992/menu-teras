@@ -8,7 +8,6 @@ use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\DapurController;
 use App\Http\Controllers\DashboardOwnerController;
 use App\Http\Controllers\KasController;
-use App\Http\Controllers\KelolaMenuController;
 use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogController;
@@ -21,7 +20,6 @@ use App\Http\Controllers\VillaController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function () {
-    Route::get('/', [MenuPublikController::class, 'index'])->name('home');
     Route::post('/masukan', [MenuPublikController::class, 'simpanMasukan'])->name('publik.masukan.store');
     Route::post('/pesanan', [MenuPublikController::class, 'store'])->name('publik.pesanan.store');
     Route::get('/pesanan/{pesanan}', [MenuPublikController::class, 'show'])->name('publik.pesanan.show');
@@ -60,23 +58,6 @@ Route::middleware(['auth', 'aktif'])->group(function () {
             Route::get('/', [KasController::class, 'index'])->name('index');
             Route::post('/buka', [KasController::class, 'buka'])->name('buka');
             Route::post('/{sesiKas}/tutup', [KasController::class, 'tutup'])->name('tutup');
-        });
-
-    Route::prefix('owner/menu')
-        ->middleware('role:owner')
-        ->name('menu.')
-        ->group(function () {
-            Route::get('/', [KelolaMenuController::class, 'index'])->name('index');
-            Route::put('/jam-buka', [KelolaMenuController::class, 'updateJamBuka'])->name('jam-buka');
-            Route::post('/kategori', [KelolaMenuController::class, 'storeKategori'])->name('kategori.store');
-            Route::put('/kategori/{kategori}', [KelolaMenuController::class, 'updateKategori'])->name('kategori.update');
-            Route::delete('/kategori/{kategori}', [KelolaMenuController::class, 'destroyKategori'])->name('kategori.destroy');
-            Route::post('/item', [KelolaMenuController::class, 'storeItem'])->name('item.store');
-            Route::put('/item/{menuItem}', [KelolaMenuController::class, 'updateItem'])->name('item.update');
-            Route::delete('/item/{menuItem}', [KelolaMenuController::class, 'destroyItem'])->name('item.destroy');
-            Route::post('/item/{menuItem}/varian', [KelolaMenuController::class, 'storeVarian'])->name('varian.store');
-            Route::put('/varian/{varian}', [KelolaMenuController::class, 'updateVarian'])->name('varian.update');
-            Route::delete('/varian/{varian}', [KelolaMenuController::class, 'destroyVarian'])->name('varian.destroy');
         });
 
     Route::prefix('owner/keuangan')
@@ -211,3 +192,4 @@ Route::middleware(['auth', 'aktif'])->group(function () {
 });
 
 require __DIR__.'/admin.php';
+require __DIR__.'/menu.php';

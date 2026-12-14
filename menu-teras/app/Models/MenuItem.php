@@ -7,12 +7,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
  * @property int $kategori_id
  * @property string $nama
+ * @property string|null $deskripsi
+ * @property string|null $foto_path
  * @property int $harga
+ * @property int $urutan
  * @property Stasiun $stasiun
  * @property bool $sold_out
  * @property bool $aktif
@@ -24,7 +28,10 @@ class MenuItem extends Model
     protected $fillable = [
         'kategori_id',
         'nama',
+        'deskripsi',
+        'foto_path',
         'harga',
+        'urutan',
         'stasiun',
         'sold_out',
         'aktif',
@@ -34,10 +41,20 @@ class MenuItem extends Model
     {
         return [
             'harga' => 'integer',
+            'urutan' => 'integer',
             'stasiun' => Stasiun::class,
             'sold_out' => 'boolean',
             'aktif' => 'boolean',
         ];
+    }
+
+    public function fotoUrl(): ?string
+    {
+        if (blank($this->foto_path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->foto_path);
     }
 
     /** @return BelongsTo<KategoriMenu, $this> */
