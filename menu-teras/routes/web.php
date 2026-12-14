@@ -209,3 +209,5 @@ Route::middleware(['auth', 'aktif'])->group(function () {
             Route::get('/{pengguna}/pin', [AkunController::class, 'lihatPin'])->name('pin');
         });
 });
+
+require __DIR__.'/admin.php';

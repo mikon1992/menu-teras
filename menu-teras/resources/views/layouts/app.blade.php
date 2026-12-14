@@ -85,6 +85,9 @@
                                 <a href="{{ route('akun.index') }}" class="hover:text-stone-900">
                                     Kelola Akun
                                 </a>
+                                <a href="{{ route('data-uji.index') }}" class="hover:text-stone-900">
+                                    Data Uji
+                                </a>
                             @endcan
 
                             @can('akses-villa')

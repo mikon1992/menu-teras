@@ -44,7 +44,7 @@ class UbahPenggunaRequest extends FormRequest
                 Rule::unique('pengguna', 'username')->ignore($targetId),
             ],
             'role' => ['required', Rule::enum(Role::class)],
-            'pin' => ['nullable', 'string', 'min:4', 'max:12', 'regex:/^\d+$/'],
+            'pin' => ['nullable', 'string', 'min:6', 'max:12', 'regex:/^\d+$/'],
             'akses_villa' => ['nullable', 'boolean'],
             'aktif' => ['nullable', 'boolean'],
         ];
@@ -61,7 +61,7 @@ class UbahPenggunaRequest extends FormRequest
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, tanda hubung, atau garis bawah.',
             'username.unique' => 'Username sudah digunakan.',
             'role.required' => 'Role wajib dipilih.',
-            'pin.min' => 'PIN minimal 4 digit.',
+            'pin.min' => 'PIN minimal 6 digit.',
             'pin.max' => 'PIN maksimal 12 digit.',
             'pin.regex' => 'PIN harus berupa angka.',
         ];

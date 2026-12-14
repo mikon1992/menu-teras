@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\LogAktivitas;
 use App\Models\Pengguna;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class AutentikasiDanAksesTest extends TestCase
@@ -46,11 +47,11 @@ class AutentikasiDanAksesTest extends TestCase
         ];
 
         foreach ($kasus as [$role, $username, $ruteHarapan]) {
-            $pengguna = $this->buatPengguna($role, $username, '2468');
+            $pengguna = $this->buatPengguna($role, $username, '246810');
 
             $response = $this->post(route('login.store'), [
                 'username' => strtoupper($username),
-                'pin' => '2468',
+                'pin' => '246810',
             ]);
 
             $response->assertRedirect(route($ruteHarapan));
@@ -62,31 +63,160 @@ class AutentikasiDanAksesTest extends TestCase
         }
     }
 
-    public function test_login_ditolak_jika_pin_salah_atau_akun_nonaktif_dan_rate_limited(): void
+    public function test_login_ditolak_jika_pin_salah_atau_akun_nonaktif(): void
     {
-        $this->buatPengguna(Role::Kasir, 'kasir_aktif', '1111', aktif: true);
-        $this->buatPengguna(Role::Kasir, 'kasir_nonaktif', '2222', aktif: false);
+        $this->buatPengguna(Role::Kasir, 'kasir_aktif', '111111', aktif: true);
+        $this->buatPengguna(Role::Kasir, 'kasir_nonaktif', '222222', aktif: false);
 
         $this->post(route('login.store'), [
             'username' => 'kasir_nonaktif',
-            'pin' => '2222',
+            'pin' => '222222',
         ])->assertSessionHasErrors('username');
         $this->assertGuest();
 
-        for ($i = 0; $i < 5; $i++) {
+        $this->post(route('login.store'), [
+            'username' => 'kasir_aktif',
+            'pin' => '999999',
+        ])->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
+    public function test_login_dibatasi_10_gagal_per_username_dalam_15_menit(): void
+    {
+        $this->buatPengguna(Role::Kasir, 'throttle_user', '123456');
+
+        for ($i = 0; $i < 10; $i++) {
             $this->post(route('login.store'), [
-                'username' => 'kasir_aktif',
-                'pin' => '9999',
+                'username' => 'throttle_user',
+                'pin' => '999999',
             ])->assertSessionHasErrors('username');
         }
 
         $response = $this->post(route('login.store'), [
-            'username' => 'kasir_aktif',
-            'pin' => '1111',
+            'username' => 'throttle_user',
+            'pin' => '123456',
         ]);
 
         $response->assertSessionHasErrors('username');
         $this->assertGuest();
+
+        RateLimiter::clear('login:username:throttle_user');
+
+        $this->post(route('login.store'), [
+            'username' => 'throttle_user',
+            'pin' => '123456',
+        ])->assertRedirect(route('pos.index'));
+    }
+
+    public function test_login_dibatasi_20_gagal_per_ip_dalam_1_menit(): void
+    {
+        $this->buatPengguna(Role::Kasir, 'ip_user', '123456');
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->post(route('login.store'), [
+                'username' => 'ghost_'.$i,
+                'pin' => '000000',
+            ])->assertSessionHasErrors('username');
+        }
+
+        $response = $this->post(route('login.store'), [
+            'username' => 'ip_user',
+            'pin' => '123456',
+        ]);
+
+        $response->assertSessionHasErrors('username');
+        $this->assertGuest();
+
+        RateLimiter::clear('login:ip:127.0.0.1');
+
+        $this->post(route('login.store'), [
+            'username' => 'ip_user',
+            'pin' => '123456',
+        ])->assertRedirect(route('pos.index'));
+    }
+
+    public function test_throttle_username_dapat_diloginkan_setelah_15_menit(): void
+    {
+        $this->buatPengguna(Role::Kasir, 'window_user', '123456');
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->post(route('login.store'), [
+                'username' => 'window_user',
+                'pin' => '999999',
+            ])->assertSessionHasErrors('username');
+        }
+
+        $this->post(route('login.store'), [
+            'username' => 'window_user',
+            'pin' => '123456',
+        ])->assertSessionHasErrors('username');
+        $this->assertGuest();
+
+        $this->travel(16)->minutes();
+
+        $this->post(route('login.store'), [
+            'username' => 'window_user',
+            'pin' => '123456',
+        ])->assertRedirect(route('pos.index'));
+    }
+
+    public function test_throttle_ip_dapat_diloginkan_setelah_1_menit(): void
+    {
+        $this->buatPengguna(Role::Kasir, 'ip_window_user', '123456');
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->post(route('login.store'), [
+                'username' => 'ghost_ip_'.$i,
+                'pin' => '000000',
+            ])->assertSessionHasErrors('username');
+        }
+
+        $this->post(route('login.store'), [
+            'username' => 'ip_window_user',
+            'pin' => '123456',
+        ])->assertSessionHasErrors('username');
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $this->post(route('login.store'), [
+            'username' => 'ip_window_user',
+            'pin' => '123456',
+        ])->assertRedirect(route('pos.index'));
+    }
+
+    public function test_pesan_login_generik_tanpa_membocorkan_keberadaan_username(): void
+    {
+        $this->buatPengguna(Role::Kasir, 'pengguna_genetik', '123456');
+
+        $salah = $this->post(route('login.store'), [
+            'username' => 'pengguna_genetik',
+            'pin' => '000000',
+        ]);
+
+        $salah->assertSessionHasErrors('username');
+        $this->assertSame('Username atau PIN salah.', session('errors')->first('username'));
+
+        $tidakAda = $this->post(route('login.store'), [
+            'username' => 'username_tidak_ada',
+            'pin' => '000000',
+        ]);
+
+        $tidakAda->assertSessionHasErrors('username');
+        $this->assertSame('Username atau PIN salah.', session('errors')->first('username'));
+        $this->assertStringNotContainsString('tidak ditemukan', session('errors')->first('username'));
+    }
+
+    public function test_login_normalisasi_username_dan_spasi(): void
+    {
+        $pengguna = $this->buatPengguna(Role::Kasir, 'user_spasi', '123456');
+
+        $this->post(route('login.store'), [
+            'username' => '  USER_SPASI  ',
+            'pin' => '123456',
+        ])->assertRedirect(route('pos.index'));
+
+        $this->assertAuthenticatedAs($pengguna);
     }
 
     public function test_ac09_barista_buka_halaman_kasir_ditolak_403_dan_tercatat(): void
@@ -174,7 +304,7 @@ class AutentikasiDanAksesTest extends TestCase
                 'nama' => 'Staf Baru',
                 'username' => 'Staf.Baru',
                 'role' => Role::Pegawai->value,
-                'pin' => '5566',
+                'pin' => '556677',
                 'akses_villa' => '1',
                 'aktif' => '1',
             ])
@@ -184,7 +314,7 @@ class AutentikasiDanAksesTest extends TestCase
         $staf = Pengguna::where('username', 'staf.baru')->firstOrFail();
         $this->assertTrue($staf->akses_villa);
         $this->assertTrue($staf->aktif);
-        $this->assertSame('5566', $staf->pin);
+        $this->assertSame('556677', $staf->pin);
 
         $this->actingAs($ownerUtama)
             ->put(route('akun.update', $staf), [
@@ -201,12 +331,12 @@ class AutentikasiDanAksesTest extends TestCase
         $staf->refresh();
         $this->assertSame('Staf Diubah', $staf->nama);
         $this->assertSame(Role::Villa, $staf->role);
-        $this->assertSame('5566', $staf->pin);
+        $this->assertSame('556677', $staf->pin);
 
         $this->actingAs($ownerUtama)
             ->get(route('akun.pin', $staf))
             ->assertOk()
-            ->assertSee('5566');
+            ->assertSee('556677');
 
         $this->assertDatabaseHas('log_aktivitas', [
             'aksi' => 'lihat_pin',

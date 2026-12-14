@@ -32,7 +32,7 @@ class SimpanPenggunaRequest extends FormRequest
             'nama' => ['required', 'string', 'max:100'],
             'username' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9._-]+$/', Rule::unique('pengguna', 'username')],
             'role' => ['required', Rule::enum(Role::class)],
-            'pin' => ['required', 'string', 'min:4', 'max:12', 'regex:/^\d+$/'],
+            'pin' => ['required', 'string', 'min:6', 'max:12', 'regex:/^\d+$/'],
             'akses_villa' => ['nullable', 'boolean'],
             'aktif' => ['nullable', 'boolean'],
         ];
@@ -50,7 +50,7 @@ class SimpanPenggunaRequest extends FormRequest
             'username.unique' => 'Username sudah digunakan.',
             'role.required' => 'Role wajib dipilih.',
             'pin.required' => 'PIN wajib diisi.',
-            'pin.min' => 'PIN minimal 4 digit.',
+            'pin.min' => 'PIN minimal 6 digit.',
             'pin.max' => 'PIN maksimal 12 digit.',
             'pin.regex' => 'PIN harus berupa angka.',
         ];

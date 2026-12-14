@@ -42,7 +42,7 @@
         <input id="pin" name="pin" type="text" inputmode="numeric"
                {{ isset($pengguna) ? '' : 'required' }}
                class="w-full rounded-lg border border-stone-300 px-3.5 py-2 text-sm focus:border-stone-900 focus:outline-none"
-               placeholder="Minimal 4 digit angka">
+               placeholder="Minimal 6 digit angka">
         @error('pin')
             <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
         @enderror

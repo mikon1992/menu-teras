@@ -16,6 +16,14 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    private const BATAS_USERNAME = 10;
+
+    private const DECAY_USERNAME = 900;
+
+    private const BATAS_IP = 20;
+
+    private const DECAY_IP = 60;
+
     public function tampilkanLogin(): View
     {
         return view('auth.login');
@@ -24,14 +32,30 @@ class AuthController extends Controller
     public function login(LoginRequest $request): RedirectResponse
     {
         $username = mb_strtolower(trim($request->string('username')->toString()));
-        $throttleKey = 'login:'.$username.'|'.$request->ip();
+        $ip = (string) $request->ip();
+        $kunciUsername = 'login:username:'.$username;
+        $kunciIp = 'login:ip:'.$ip;
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $detik = RateLimiter::availableIn($throttleKey);
+        $batas = [];
+
+        if (RateLimiter::tooManyAttempts($kunciUsername, self::BATAS_USERNAME)) {
+            $batas[] = 'username';
+        }
+
+        if (RateLimiter::tooManyAttempts($kunciIp, self::BATAS_IP)) {
+            $batas[] = 'ip';
+        }
+
+        if ($batas !== []) {
+            $detik = max(
+                RateLimiter::availableIn($kunciUsername),
+                RateLimiter::availableIn($kunciIp),
+            );
 
             LogService::catat('login_dibatasi', 'pengguna', null, [
                 'username' => $username,
-                'ip' => $request->ip(),
+                'ip' => $ip,
+                'batas' => $batas,
             ]);
 
             throw ValidationException::withMessages([
@@ -45,31 +69,22 @@ class AuthController extends Controller
             ->first();
 
         $pinMasuk = $request->string('pin')->toString();
-        $pinValid = false;
 
-        if ($pengguna !== null) {
-            try {
-                $pinTersimpan = Crypt::decryptString((string) $pengguna->getRawOriginal('pin_terenkripsi'));
-                $pinValid = hash_equals($pinTersimpan, $pinMasuk);
-            } catch (DecryptException) {
-                $pinValid = false;
-            }
-        }
-
-        if (! $pinValid) {
-            RateLimiter::hit($throttleKey, 60);
+        if ($pengguna === null || ! $this->pinValid($pengguna, $pinMasuk)) {
+            RateLimiter::hit($kunciUsername, self::DECAY_USERNAME);
+            RateLimiter::hit($kunciIp, self::DECAY_IP);
 
             LogService::catat('login_gagal', 'pengguna', $pengguna?->id, [
                 'username' => $username,
-                'ip' => $request->ip(),
+                'ip' => $ip,
             ]);
 
             throw ValidationException::withMessages([
-                'username' => 'Username atau PIN salah, atau akun tidak aktif.',
+                'username' => 'Username atau PIN salah.',
             ]);
         }
 
-        RateLimiter::clear($throttleKey);
+        RateLimiter::clear($kunciUsername);
 
         Auth::login($pengguna);
         $request->session()->regenerate();
@@ -86,6 +101,17 @@ class AuthController extends Controller
         );
 
         return redirect()->route($pengguna->role->ruteBeranda());
+    }
+
+    private function pinValid(Pengguna $pengguna, string $pinMasuk): bool
+    {
+        try {
+            $pinTersimpan = Crypt::decryptString((string) $pengguna->getRawOriginal('pin_terenkripsi'));
+
+            return hash_equals($pinTersimpan, $pinMasuk);
+        } catch (DecryptException) {
+            return false;
+        }
     }
 
     public function logout(Request $request): RedirectResponse

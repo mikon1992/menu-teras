@@ -22,6 +22,15 @@ class LoginRequest extends FormRequest
         ];
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('username')) {
+            $this->merge([
+                'username' => mb_strtolower(trim((string) $this->input('username'))),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, string>
      */

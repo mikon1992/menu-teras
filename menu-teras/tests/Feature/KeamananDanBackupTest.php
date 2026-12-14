@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\Role;
 use App\Models\Pengguna;
+use App\Services\LogService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use Tests\TestCase;
 
 class KeamananDanBackupTest extends TestCase
@@ -92,11 +94,27 @@ class KeamananDanBackupTest extends TestCase
             'nama' => 'Cek PIN',
             'username' => 'cek_pin_aman',
             'role' => Role::Kasir,
-            'pin' => '4321',
+            'pin' => '432156',
             'aktif' => true,
         ]);
 
-        $this->assertNotSame('4321', $pengguna->getRawOriginal('pin_terenkripsi'));
+        $this->assertNotSame('432156', $pengguna->getRawOriginal('pin_terenkripsi'));
         $this->assertNotSame(config('app.key'), $pengguna->getRawOriginal('pin_terenkripsi'));
+    }
+
+    public function test_log_aktivitas_tolak_update(): void
+    {
+        $log = LogService::catat('uji_update', 'sistem');
+
+        $this->expectException(LogicException::class);
+        $log->update(['aksi' => 'ubah']);
+    }
+
+    public function test_log_aktivitas_tolak_delete(): void
+    {
+        $log = LogService::catat('uji_delete', 'sistem');
+
+        $this->expectException(LogicException::class);
+        $log->delete();
     }
 }
