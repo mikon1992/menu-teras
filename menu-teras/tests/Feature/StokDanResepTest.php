@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\JenisMutasiStok;
+use App\Enums\MetodeBayar;
 use App\Enums\Role;
 use App\Enums\Stasiun;
 use App\Enums\StatusTiket;
@@ -194,7 +195,7 @@ class StokDanResepTest extends TestCase
         $this->assertSame(100.0, (float) $biji->fresh()->stok);
 
         // Konfirmasi -> stok terpotong 60 -> sisa 40, mutasi keluar_pesanan tercatat
-        $orderService->konfirmasi($pesanan1, $this->kasir);
+        $orderService->catatPembayaran($pesanan1, MetodeBayar::Transfer, $this->kasir);
         $this->assertSame(40.0, (float) $biji->fresh()->stok);
         $this->assertDatabaseHas('mutasi_stok', [
             'bahan_id' => $biji->id,
@@ -206,7 +207,7 @@ class StokDanResepTest extends TestCase
         $pesanan2 = $orderService->buat($this->meja, 'Pemesan 2', [
             ['menu_item_id' => $this->kopi->id, 'jumlah' => 3],
         ], SumberPesanan::Qr);
-        $orderService->konfirmasi($pesanan2, $this->kasir);
+        $orderService->catatPembayaran($pesanan2, MetodeBayar::Transfer, $this->kasir);
         $this->assertSame(-20.0, (float) $biji->fresh()->stok);
 
         // Void pesanan1 lewat UI-17 sebelum tiket diterima -> stok kembali +60 (menjadi 40) & mutasi kembali_batal tercatat

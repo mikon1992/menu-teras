@@ -80,7 +80,7 @@ class CashService
     public function saldoSeharusnya(SesiKas $sesi): int
     {
         $pembayaranTunai = (int) Pesanan::query()
-            ->where('sesi_kas_id', $sesi->id)
+            ->whereBetween('dibayar_pada', [$sesi->waktu_buka, $sesi->waktu_tutup ?? now()])
             ->where('status', '!=', StatusPesanan::Dibatalkan->value)
             ->where('status_bayar', StatusBayar::Lunas->value)
             ->where('metode_bayar', MetodeBayar::Tunai->value)
@@ -115,10 +115,7 @@ class CashService
     public function pesananTransferTanpaBukti(SesiKas $sesi): Collection
     {
         return Pesanan::query()
-            ->where(function ($query) use ($sesi): void {
-                $query->where('sesi_kas_id', $sesi->id)
-                    ->orWhereNull('sesi_kas_id');
-            })
+            ->whereBetween('dibayar_pada', [$sesi->waktu_buka, $sesi->waktu_tutup ?? now()])
             ->where('status', '!=', StatusPesanan::Dibatalkan->value)
             ->where('status_bayar', StatusBayar::Lunas->value)
             ->where('metode_bayar', MetodeBayar::Transfer->value)

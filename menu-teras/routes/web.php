@@ -14,20 +14,33 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MenuPublikController;
 use App\Http\Controllers\PengaturanController;
+use App\Http\Controllers\PesananPublikController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\SewaController;
 use App\Http\Controllers\StokController;
 use App\Http\Controllers\VillaController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('throttle:60,1')->group(function () {
+Route::middleware('throttle:publik-baca')->group(function () {
     Route::get('/', [MenuPublikController::class, 'index'])->name('home');
     Route::post('/masukan', [MenuPublikController::class, 'simpanMasukan'])->name('publik.masukan.store');
-    Route::post('/pesanan', [MenuPublikController::class, 'store'])->name('publik.pesanan.store');
-    Route::get('/pesanan/{pesanan}', [MenuPublikController::class, 'show'])->name('publik.pesanan.show');
-    Route::put('/pesanan/{pesanan}', [MenuPublikController::class, 'update'])->name('publik.pesanan.update');
-    Route::post('/pesanan/{pesanan}/batal', [MenuPublikController::class, 'batal'])->name('publik.pesanan.batal');
 });
+
+Route::post('/pesan', [PesananPublikController::class, 'store'])
+    ->middleware('throttle:pesanan-ubah')
+    ->name('publik.pesanan.store');
+Route::get('/pesanan/{tokenPublik}', [PesananPublikController::class, 'show'])
+    ->middleware('throttle:publik-baca')
+    ->name('publik.pesanan.show');
+Route::get('/pesanan/{tokenPublik}/status', [PesananPublikController::class, 'status'])
+    ->middleware('throttle:publik-status')
+    ->name('publik.pesanan.status');
+Route::put('/pesanan/{tokenPublik}', [PesananPublikController::class, 'update'])
+    ->middleware('throttle:pesanan-ubah')
+    ->name('publik.pesanan.update');
+Route::post('/pesanan/{tokenPublik}/batal', [PesananPublikController::class, 'batal'])
+    ->middleware('throttle:pesanan-ubah')
+    ->name('publik.pesanan.batal');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'tampilkanLogin'])->name('login');
@@ -45,7 +58,10 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         ->group(function () {
             Route::get('/', [PosController::class, 'index'])->name('index');
             Route::post('/pesanan', [PosController::class, 'store'])->name('store');
-            Route::post('/pesanan/{pesanan}/konfirmasi', [PosController::class, 'konfirmasi'])->name('pesanan.konfirmasi');
+            Route::get('/scan', [PosController::class, 'scan'])->name('scan');
+            Route::post('/scan/kode', [PosController::class, 'cariDenganKode'])->name('scan.kode');
+            Route::get('/scan/{tokenPublik}', [PosController::class, 'scanToken'])->name('scan.token');
+            Route::get('/pembayaran/{tokenPublik}', [PosController::class, 'tampilkanPembayaran'])->name('bayar.show');
             Route::get('/pesanan/{pesanan}/ubah', [PosController::class, 'edit'])->name('pesanan.edit');
             Route::put('/pesanan/{pesanan}', [PosController::class, 'update'])->name('pesanan.update');
             Route::post('/pesanan/{pesanan}/batal', [PosController::class, 'batal'])->name('pesanan.batal');

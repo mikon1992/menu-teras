@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MetodeBayar;
+use App\Enums\StatusPesanan;
 use App\Enums\SumberPesanan;
 use App\Http\Requests\Pos\BatalPesananKasirRequest;
 use App\Http\Requests\Pos\CatatPembayaranRequest;
@@ -12,10 +13,12 @@ use App\Models\Meja;
 use App\Models\MenuItem;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
+use App\Services\CashierService;
 use App\Services\LogService;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -58,36 +61,81 @@ class PosController extends Controller
         /** @var array<int, array{menu_item_id: int, varian_id?: int|null, jumlah: int, catatan?: string|null}> $items */
         $items = $request->validated('items');
 
-        $pesanan = $orderService->buat(
-            meja: $meja,
-            namaPemesan: $request->string('nama_pemesan')->toString(),
-            items: $items,
-            sumber: SumberPesanan::Kasir,
-            aktor: $aktor,
-        );
-
         $metodeBayar = $request->enum('metode_bayar', MetodeBayar::class);
-        if ($metodeBayar !== null) {
-            $orderService->catatPembayaran($pesanan, $metodeBayar, $aktor);
-        }
+        $pesanan = DB::transaction(function () use ($meja, $request, $items, $aktor, $metodeBayar, $orderService): Pesanan {
+            $pesanan = $orderService->buat(
+                meja: $meja,
+                namaPemesan: $request->string('nama_pemesan')->toString(),
+                items: $items,
+                sumber: SumberPesanan::Kasir,
+                aktor: $aktor,
+            );
+
+            if ($metodeBayar !== null) {
+                $uangDiterima = $request->filled('uang_diterima')
+                    ? $request->integer('uang_diterima')
+                    : ($metodeBayar === MetodeBayar::Tunai ? $pesanan->total : null);
+
+                $pesanan = app(CashierService::class)->terimaPembayaran(
+                    $pesanan,
+                    $metodeBayar,
+                    $uangDiterima,
+                    $pesanan->versi,
+                    $aktor,
+                );
+            }
+
+            return $pesanan;
+        });
 
         return redirect()
             ->route('pos.index')
             ->with('sukses', "Pesanan {$pesanan->nomor_pesanan} berhasil dibuat.");
     }
 
-    public function konfirmasi(Request $request, Pesanan $pesanan, OrderService $orderService): RedirectResponse
+    public function scan(): View
     {
-        Gate::authorize('konfirmasi', $pesanan);
+        return view('pos.scan');
+    }
 
-        /** @var Pengguna $aktor */
-        $aktor = $request->user();
+    public function cariDenganKode(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'kode_pendek' => ['required', 'string', 'size:6', 'regex:/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/i'],
+        ], [
+            'kode_pendek.required' => 'Kode pesanan wajib diisi.',
+            'kode_pendek.size' => 'Kode pesanan terdiri dari 6 karakter.',
+            'kode_pendek.regex' => 'Kode pesanan tidak valid.',
+        ]);
 
-        $orderService->konfirmasi($pesanan, $aktor);
+        $pesanan = Pesanan::query()
+            ->where('kode_pendek', strtoupper($data['kode_pendek']))
+            ->first();
 
-        return redirect()
-            ->route('pos.index')
-            ->with('sukses', "Pesanan {$pesanan->nomor_pesanan} dikonfirmasi dan dikirim ke stasiun.");
+        if ($pesanan === null) {
+            return back()->withErrors(['kode_pendek' => 'Pesanan dengan kode tersebut tidak ditemukan.'])->withInput();
+        }
+
+        return redirect()->route('pos.scan.token', $pesanan->token_publik);
+    }
+
+    public function scanToken(string $tokenPublik): RedirectResponse
+    {
+        $pesanan = Pesanan::query()->where('token_publik', $tokenPublik)->firstOrFail();
+
+        return redirect()->route('pos.bayar.show', $pesanan->token_publik);
+    }
+
+    public function tampilkanPembayaran(string $tokenPublik): View
+    {
+        $pesanan = Pesanan::query()
+            ->where('token_publik', $tokenPublik)
+            ->with(['meja', 'itemPesanan'])
+            ->firstOrFail();
+
+        Gate::authorize('bayar', $pesanan);
+
+        return view('pos.pembayaran', ['pesanan' => $pesanan]);
     }
 
     public function edit(Pesanan $pesanan): View
@@ -140,7 +188,7 @@ class PosController extends Controller
             ->with('sukses', "Pesanan {$pesanan->nomor_pesanan} dibatalkan.");
     }
 
-    public function bayar(CatatPembayaranRequest $request, Pesanan $pesanan, OrderService $orderService): RedirectResponse
+    public function bayar(CatatPembayaranRequest $request, Pesanan $pesanan, CashierService $cashierService): RedirectResponse
     {
         /** @var Pengguna $aktor */
         $aktor = $request->user();
@@ -148,7 +196,14 @@ class PosController extends Controller
         /** @var MetodeBayar $metode */
         $metode = $request->enum('metode_bayar', MetodeBayar::class);
 
-        $orderService->catatPembayaran($pesanan, $metode, $aktor);
+        $versi = $request->integer('versi');
+        $uangDiterima = $request->filled('uang_diterima') ? $request->integer('uang_diterima') : null;
+
+        if ($pesanan->status === StatusPesanan::MenungguBayar) {
+            $cashierService->terimaPembayaran($pesanan, $metode, $uangDiterima, $versi, $aktor);
+        } else {
+            $cashierService->tandaiLunas($pesanan, $metode, $versi, $uangDiterima, $aktor);
+        }
 
         return redirect()
             ->route('pos.index')

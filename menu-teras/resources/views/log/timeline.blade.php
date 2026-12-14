@@ -8,7 +8,7 @@
             <div>
                 <h1 class="text-xl font-semibold text-stone-900">Timeline Pesanan {{ $pesanan->nomor_pesanan }}</h1>
                 <p class="text-sm text-stone-600">
-                    Meja {{ $pesanan->meja->nomor }} · {{ $pesanan->nama_pemesan }} · Status: {{ $pesanan->status->value }}
+                    Meja {{ $pesanan->meja?->nomor ?? '-' }} · {{ $pesanan->nama_pemesan }} · Status: {{ $pesanan->status->value }}
                 </p>
             </div>
             <a href="{{ route('log.index', ['nomor_pesanan' => $pesanan->nomor_pesanan]) }}"

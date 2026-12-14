@@ -99,7 +99,7 @@ class LogDanTroubleshootingTest extends TestCase
             ['menu_item_id' => $this->kopi->id, 'jumlah' => 1],
         ], SumberPesanan::Qr);
 
-        $orderService->konfirmasi($pesanan, $this->kasir);
+        $orderService->catatPembayaran($pesanan, MetodeBayar::Transfer, $this->kasir);
         /** @var Tiket $tiket */
         $tiket = $pesanan->tiket()->firstOrFail();
 
@@ -107,8 +107,6 @@ class LogDanTroubleshootingTest extends TestCase
         $tiket = $ticketService->ubahStatus($tiket, StatusTiket::Diproses, $this->barista);
         $tiket = $ticketService->ubahStatus($tiket, StatusTiket::Siap, $this->barista);
         $ticketService->tandaiDiantar($tiket, $this->pramusaji);
-
-        $orderService->catatPembayaran($pesanan, MetodeBayar::Tunai, $this->kasir);
 
         // Non-owner ditolak buka /owner/log
         $this->actingAs($this->kasir)
@@ -122,12 +120,12 @@ class LogDanTroubleshootingTest extends TestCase
             ->get(route('log.index', [
                 'nomor_pesanan' => $pesanan->nomor_pesanan,
                 'pelaku' => 'Kasir Log',
-                'aksi' => 'konfirmasi_pesanan',
+                'aksi' => 'terima_pembayaran',
                 'tanggal_mulai' => $hariIni,
                 'tanggal_selesai' => $hariIni,
             ]))
             ->assertOk()
-            ->assertSee('konfirmasi_pesanan')
+            ->assertSee('terima_pembayaran')
             ->assertSee('Kasir Log')
             ->assertSee('WIB');
 
@@ -136,9 +134,8 @@ class LogDanTroubleshootingTest extends TestCase
             ->get(route('log.timeline', $pesanan))
             ->assertOk()
             ->assertSee('buat_pesanan')
-            ->assertSee('konfirmasi_pesanan')
+            ->assertSee('terima_pembayaran')
             ->assertSee('ubah_status_tiket')
-            ->assertSee('catat_pembayaran')
             ->assertSee('selesai_pesanan')
             ->assertSee('Kasir Log')
             ->assertSee('WIB');
@@ -152,6 +149,7 @@ class LogDanTroubleshootingTest extends TestCase
         $pesananNyangkut = $orderService->buat($this->meja, 'Nyangkut', [
             ['menu_item_id' => $this->kopi->id, 'jumlah' => 1],
         ], SumberPesanan::Kasir, $this->kasir);
+        $orderService->catatPembayaran($pesananNyangkut, MetodeBayar::Tunai, $this->kasir);
 
         // Mundurkan waktu_baru agar melewati ambang 15 menit
         $pesananNyangkut->tiket()->update([
@@ -161,6 +159,7 @@ class LogDanTroubleshootingTest extends TestCase
         $pesananBaru = $orderService->buat($this->meja, 'Masih Aman', [
             ['menu_item_id' => $this->kopi->id, 'jumlah' => 1],
         ], SumberPesanan::Kasir, $this->kasir);
+        $orderService->catatPembayaran($pesananBaru, MetodeBayar::Tunai, $this->kasir);
 
         $this->actingAs($this->owner)
             ->get(route('log.index'))

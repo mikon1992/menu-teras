@@ -37,7 +37,7 @@ class KasController extends Controller
             $pesananTanpaBukti = $this->cashService->pesananTransferTanpaBukti($sesiTerbuka);
 
             $pembayaranTunai = (int) Pesanan::query()
-                ->where('sesi_kas_id', $sesiTerbuka->id)
+                ->whereBetween('dibayar_pada', [$sesiTerbuka->waktu_buka, now()])
                 ->where('status', '!=', StatusPesanan::Dibatalkan->value)
                 ->where('status_bayar', StatusBayar::Lunas->value)
                 ->where('metode_bayar', MetodeBayar::Tunai->value)

@@ -10,16 +10,14 @@ class UbahPesananPublikRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $pesanan = $this->route('pesanan');
-        if (! $pesanan instanceof Pesanan) {
+        $token = (string) $this->route('tokenPublik', '');
+        $pesanan = Pesanan::query()->where('token_publik', $token)->first();
+
+        if ($pesanan === null) {
             return false;
         }
 
-        /** @var array<int, int> $pesananIds */
-        $pesananIds = $this->session()->get('pesanan_qr_ids', []);
-
-        return in_array($pesanan->id, $pesananIds, true)
-            && Gate::forUser(null)->allows('ubah', $pesanan);
+        return Gate::forUser(null)->allows('ubah', $pesanan);
     }
 
     /**
@@ -29,7 +27,7 @@ class UbahPesananPublikRequest extends FormRequest
     {
         return [
             'nama_pemesan' => ['required', 'string', 'max:100'],
-            'items' => ['required', 'array', 'min:1'],
+            'items' => ['required', 'array', 'min:1', 'max:30'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_item,id'],
             'items.*.varian_id' => ['nullable', 'integer', 'exists:varian_menu,id'],
             'items.*.jumlah' => ['required', 'integer', 'min:1', 'max:99'],
@@ -46,6 +44,7 @@ class UbahPesananPublikRequest extends FormRequest
             'nama_pemesan.required' => 'Nama pemesan wajib diisi.',
             'items.required' => 'Minimal harus memesan 1 item.',
             'items.min' => 'Minimal harus memesan 1 item.',
+            'items.max' => 'Maksimal 30 baris item dalam satu pesanan.',
         ];
     }
 }

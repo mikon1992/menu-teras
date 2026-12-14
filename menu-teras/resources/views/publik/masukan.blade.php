@@ -19,7 +19,7 @@
                 <div class="text-xs text-stone-500">Masukan untuk Pesanan</div>
                 <div class="flex items-center justify-between">
                     <span class="font-mono text-base font-bold text-stone-900">{{ $pesanan->nomor_pesanan }}</span>
-                    <span class="text-xs font-medium text-stone-600">Meja {{ $pesanan->meja->nomor }}</span>
+                    <span class="text-xs font-medium text-stone-600">Meja {{ $pesanan->meja?->nomor ?? '-' }}</span>
                 </div>
             </div>
 

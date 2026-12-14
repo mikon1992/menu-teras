@@ -8,10 +8,10 @@ Seluruh pengujian otomatis dijalankan menggunakan database PostgreSQL `testing` 
 | AC-02 | Meja tidak terdaftar menampilkan "Meja tidak dikenal" tanpa form; item `sold_out` tampil "Habis" nonaktif | `PesananDanMenuTest::test_ac02_halaman_publik_meja_tidak_dikenal_dan_tampilan_menu_sold_out` | Lulus |
 | AC-03 | Validasi BR-01: pesanan ditolak jika 0 item atau nama pemesan kosong | `PesananDanMenuTest::test_ac03_br01_pesanan_wajib_minimal_satu_item_dan_nama_pemesan` | Lulus |
 | AC-04 | Validasi BR-02: pesanan ditolak jika mengandung item `sold_out` saat dikirim | `PesananDanMenuTest::test_ac04_br02_menolak_item_sold_out_saat_dikirim` | Lulus |
-| AC-05 | `OrderService::buat()` membuat `nomor_pesanan` berurutan unik, membekukan harga/nama, dan membedakan status QR vs POS Kasir | `PesananDanMenuTest::test_ac05_order_service_buat_nomor_berurutan_bekukan_harga_dan_status_sesuai_sumber` | Lulus |
-| AC-06 | `OrderService::konfirmasi()` membuat tiket per stasiun (`baru`, `waktu_baru`) dan mengisi `item_pesanan.tiket_id` | `PesananDanMenuTest::test_ac06_konfirmasi_pesanan_membuat_tiket_per_stasiun_dan_isi_tiket_id` | Lulus |
-| AC-07 | BR-03: pelanggan hanya bisa ubah/batal dalam 1 menit dan sebelum tiket diterima; setelahnya hanya Kasir/Owner dengan alasan wajib | `PesananDanMenuTest::test_ac07_br03_pelanggan_hanya_bisa_ubah_batal_dalam_1_menit_sebelum_tiket_diterima` & `test_ac07_pelanggan_ditolak_jika_tiket_sudah_diterima_meski_kurang_dari_1_menit` | Lulus |
-| AC-08 | Halaman POS Kasir: buat pesanan langsung, konfirmasi pesanan QR, dan catat pembayaran tunai/transfer menjadi `lunas` | `PesananDanMenuTest::test_ac08_kasir_pos_konfirmasi_dan_catat_pembayaran_tunai_atau_transfer` | Lulus |
+| AC-05 | `OrderService::buat()` membuat nomor berurutan unik dan membekukan harga/nama; pesanan belum lunas tidak membuat tiket | `PesananDanMenuTest::test_ac05_order_service_buat_nomor_berurutan_bekukan_harga_dan_status_sesuai_sumber` | Lulus |
+| AC-06 | `CashierService::terimaPembayaran()` membuat tiket per stasiun dan mengisi `item_pesanan.tiket_id` setelah pembayaran diterima | `PesananDanMenuTest::test_ac06_pembayaran_membuat_tiket_per_stasiun_dan_isi_tiket_id` | Lulus |
+| AC-07 | Pelanggan dapat ubah/batal sebelum dibayar dan ditolak setelah pembayaran; pesanan yang sedang diproses juga tidak dapat dibatalkan pelanggan | `PesananDanMenuTest::test_ac07_pelanggan_bisa_ubah_dan_batal_selama_pesanan_belum_dibayar` & `test_ac07_pelanggan_ditolak_jika_tiket_sudah_diterima_meski_kurang_dari_1_menit` | Lulus |
+| AC-08 | Kasir menerima pembayaran tunai/transfer/QRIS dengan versi pesanan; pemindaian dan pencarian kode pendek hanya tersedia setelah login | `PesananDanMenuTest::test_ac08_kasir_menerima_pembayaran_transfer_dan_tunai` & `PesananPembayaranTest` | Lulus |
 | AC-09 | Barista membuka halaman Kasir ditolak (`403`) dan tercatat ke `log_aktivitas` | `AutentikasiDanAksesTest::test_ac09_barista_buka_halaman_kasir_ditolak_403_dan_tercatat` | Lulus |
 | AC-10 | Role `bukti` dan `kasir` berhasil mengunggah foto bukti transfer (jpg/png/webp <= 5 MB) ke storage server | `KasDanBuktiTransferTest::test_ac10_unggah_bukti_transfer_berhasil_role_bukti_dan_kasir` | Lulus |
 | AC-11 | BR-07: tutup kas ditolak bila masih ada pesanan transfer lunas tanpa bukti transfer, dan berhasil setelah bukti diunggah | `KasDanBuktiTransferTest::test_ac11_br07_tutup_kas_ditolak_jika_ada_transfer_lunas_tanpa_bukti` | Lulus |
@@ -23,7 +23,7 @@ Seluruh pengujian otomatis dijalankan menggunakan database PostgreSQL `testing` 
 | AC-17 | Policy Tiket: hanya role sesuai stasiun yang boleh ubah status, dan layar dapur hanya menampilkan tiket stasiun sendiri | `DapurDanPramusajiTest::test_ac17_policy_tiket_dan_filter_stasiun_layar_dapur` | Lulus |
 | AC-18 | BR-14 & UI-08: timer tiket `baru` berubah kuning/merah sesuai ambang, tombol aktifkan suara, dan tab Masukan tersedia | `DapurDanPramusajiTest::test_ac18_timer_ambang_kuning_merah_br14_suara_dan_tab_masukan` | Lulus |
 | AC-19 | BR-06: antrean Pramusaji hanya menampilkan tiket `siap`, tombol "Tandai diantar" mengisi `diantar` dan `waktu_diantar` | `DapurDanPramusajiTest::test_ac19_antrean_pramusaji_hanya_tiket_siap_br06_dan_tandai_diantar` | Lulus |
-| AC-20 | Observer Tiket mencatat log tiap perubahan status, dan `OrderService::cekSelesai()` menyelesaikan pesanan saat semua tiket diantar & lunas | `DapurDanPramusajiTest::test_ac20_observer_tiket_dan_cek_selesai_pesanan` | Lulus |
+| AC-20 | Observer Tiket mencatat log tiap perubahan status; pesanan lunas selesai otomatis saat semua tiket diantar | `DapurDanPramusajiTest::test_ac20_observer_tiket_dan_cek_selesai_pesanan` | Lulus |
 | AC-21 | UI-03 & BR-10: halaman ulasan `?masukan=ID` hanya tampil untuk item `diantar`, dan tab Masukan dapur terfilter per stasiun | `UlasanTest::test_ac21_halaman_masukan_hanya_item_diantar_br10_dan_filter_tab_masukan_dapur` | Lulus |
 | AC-22 | Validasi rating 1–5 dan penolakan ulasan duplikat per `item_pesanan` | `UlasanTest::test_ac22_validasi_rating_1_sampai_5_dan_tolak_ulasan_duplikat` | Lulus |
 | AC-23 | Perubahan harga menu oleh Owner tidak mengubah harga dan total pada pesanan lama | `PesananDanMenuTest::test_ac23_harga_baru_tidak_mengubah_pesanan_lama` | Lulus |
@@ -33,7 +33,7 @@ Seluruh pengujian otomatis dijalankan menggunakan database PostgreSQL `testing` 
 | AC-27 | BR-11: Owner tanpa flag `akses_villa` ditolak (`403`) membuka modul Villa; Owner dengan flag & role `villa` diizinkan | `AutentikasiDanAksesTest::test_ac27_owner_tanpa_flag_villa_buka_modul_villa_ditolak_403_dan_tercatat` & `ChecklistDanVillaTest::test_ac27_br11_operasional_villa_gate_akses_villa_dan_peran_role_villa` | Lulus |
 | AC-28 | Pengeluaran dan prive dari `laci_kasir` melebihi `CashService::saldoSeharusnya()` ditolak dengan menampilkan saldo laci | `KeuanganTest::test_ac28_pengeluaran_dan_prive_laci_tidak_boleh_melebihi_saldo_laci` | Lulus |
 | AC-29 | CRUD bahan, resep, HPP menu, mutasi masuk/koreksi, dan peringatan stok menipis di halaman stok & dashboard | `StokDanResepTest::test_ac29_crud_bahan_resep_hpp_mutasi_dan_peringatan_stok_menipis` | Lulus |
-| AC-30 | BR-09: potong stok saat konfirmasi pesanan dan kembalikan stok saat batal sebelum tiket diterima | `StokDanResepTest::test_ac30_br09_potong_stok_saat_konfirmasi_dan_kembalikan_saat_batal_sebelum_tiket_diterima` | Lulus |
+| AC-30 | BR-09: potong stok saat pembayaran membuat tiket dan kembalikan stok saat pembatalan sebelum tiket diproses | `StokDanResepTest::test_ac30_br09_potong_stok_saat_konfirmasi_dan_kembalikan_saat_batal_sebelum_tiket_diterima` | Lulus |
 | AC-31 | BR-15: halaman laporan hanya dapat diakses Owner; role lain ditolak (`403`) dan tercatat | `LaporanTest::test_ac31_hanya_owner_dapat_akses_laporan_dan_role_lain_403_tercatat` | Lulus |
 | AC-32 | Uji angka Laba-Rugi, perbandingan periode proporsional, Arus Kas, Analitik, Selisih Kas, Stok/HPP, serta ekspor PDF & Excel | `LaporanTest::test_ac32_angka_laba_rugi_perbandingan_proporsional_dan_ekspor_pdf_excel` | Lulus |
 | AC-33 | Pengaturan Telegram (token tersamar), Observer tiket -> grup stasiun/Pramusaji, scheduler pengingat 1x, dan status di UI-17 | `TelegramTest::test_ac33_pengaturan_token_tersamar_observer_tiket_dan_scheduler_pengingat` | Lulus |
@@ -44,9 +44,15 @@ Seluruh pengujian otomatis dijalankan menggunakan database PostgreSQL `testing` 
 
 ---
 
+## Alur Pesan dan Pembayaran (Tugas 2)
+
+Pesanan pelanggan dikirim ke `POST /pesan` dengan `kode_meja` yang harus sama dengan `meja.kode_qr` dan honeypot `website` kosong. Pesanan menunggu bayar tidak memiliki tiket; pembayaran kasir yang lolos pemeriksaan versi membuat tiket per stasiun. QR pemindaian kasir memerlukan login, dan kode pendek enam karakter dapat dicari manual. Pesanan belum dibayar dibatalkan setelah batas waktu yang diatur; `wajib_bayar_dulu=0` menjadi pengecualian yang langsung membuat tiket.
+
+`PesananPembayaranTest` mencakup pembayaran ganda/versi/kekurangan tunai, kedaluwarsa, akses ubah/batal, login pindai, kode pendek, mode tanpa pembayaran di awal, batas pesanan per sesi, honeypot, pembatasan request, dan penyaringan tiket batal.
+
 ## Panduan Uji Manual AC-37 (Restart Server)
 
-1. Masuk sebagai `kasir` di browser, buka sesi kas (`UI-07`), lalu buat 1 pesanan QR dari `/?meja=1` dan konfirmasi di POS Kasir (`ORD-XXXX`).
+1. Masuk sebagai `kasir` di browser, buka sesi kas (`UI-07`), lalu buka menu menggunakan kode `kode_qr` meja dan buat pesanan QR. Pindai QR pesanan atau masukkan kode pendek di halaman kasir untuk menerima pembayaran.
 2. Restart seluruh container Sail:
    ```bash
    sail restart

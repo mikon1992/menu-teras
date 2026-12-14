@@ -124,7 +124,7 @@ class DapurController extends Controller
                 return [
                     'id' => $tiket->id,
                     'nomor_pesanan' => $tiket->pesanan->nomor_pesanan,
-                    'meja' => $tiket->pesanan->meja->nomor,
+                    'meja' => $tiket->pesanan->meja?->nomor ?? '-',
                     'nama_pemesan' => $tiket->pesanan->nama_pemesan,
                     'stasiun' => $tiket->stasiun->value,
                     'status' => $tiket->status->value,
@@ -164,7 +164,7 @@ class DapurController extends Controller
             ->map(fn (Ulasan $ulasan): array => [
                 'id' => $ulasan->id,
                 'nomor_pesanan' => $ulasan->itemPesanan->pesanan->nomor_pesanan,
-                'meja' => $ulasan->itemPesanan->pesanan->meja->nomor,
+                'meja' => $ulasan->itemPesanan->pesanan->meja?->nomor ?? '-',
                 'nama_item' => $ulasan->itemPesanan->nama_item,
                 'nama_varian' => $ulasan->itemPesanan->nama_varian,
                 'stasiun' => $ulasan->itemPesanan->menuItem->stasiun->value,

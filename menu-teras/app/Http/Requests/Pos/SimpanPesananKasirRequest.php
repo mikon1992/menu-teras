@@ -22,6 +22,7 @@ class SimpanPesananKasirRequest extends FormRequest
             'meja_id' => ['required', 'integer', 'exists:meja,id'],
             'nama_pemesan' => ['required', 'string', 'max:100'],
             'metode_bayar' => ['nullable', Rule::enum(MetodeBayar::class)],
+            'uang_diterima' => ['nullable', 'integer', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_item,id'],
             'items.*.varian_id' => ['nullable', 'integer', 'exists:varian_menu,id'],

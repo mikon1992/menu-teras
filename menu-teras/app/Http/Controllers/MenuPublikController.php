@@ -43,7 +43,6 @@ class MenuPublikController extends Controller
             if ($kodeMeja !== '') {
                 $meja = Meja::query()
                     ->where('kode_qr', $kodeMeja)
-                    ->orWhere('nomor', $kodeMeja)
                     ->first();
             }
 

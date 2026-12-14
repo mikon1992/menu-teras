@@ -19,7 +19,7 @@
                             data-pilih-nomor="{{ $pesanan->nomor_pesanan }}"
                             class="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-mono font-semibold text-stone-900 hover:bg-amber-100"
                         >
-                            {{ $pesanan->nomor_pesanan }} · Meja {{ $pesanan->meja->nomor }} · Rp {{ number_format($pesanan->total, 0, ',', '.') }}
+                            {{ $pesanan->nomor_pesanan }} · Meja {{ $pesanan->meja?->nomor ?? '-' }} · Rp {{ number_format($pesanan->total, 0, ',', '.') }}
                         </button>
                     @endforeach
                 </div>

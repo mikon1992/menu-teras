@@ -75,7 +75,7 @@ class AntarController extends Controller
             ->map(fn (Tiket $tiket): array => [
                 'id' => $tiket->id,
                 'nomor_pesanan' => $tiket->pesanan->nomor_pesanan,
-                'meja' => $tiket->pesanan->meja->nomor,
+                'meja' => $tiket->pesanan->meja?->nomor ?? '-',
                 'nama_pemesan' => $tiket->pesanan->nama_pemesan,
                 'stasiun' => $tiket->stasiun->value,
                 'waktu_siap' => $tiket->waktu_siap?->format('H:i:s'),

@@ -13,7 +13,6 @@ use App\Models\MenuItem;
 use App\Models\Pengaturan;
 use App\Models\Pengguna;
 use App\Models\Pesanan;
-use App\Models\SesiKas;
 use App\Models\Tiket;
 use App\Models\VarianMenu;
 use Illuminate\Support\Collection;
@@ -22,42 +21,77 @@ use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
+    public const MAKSIMAL_BARIS_ITEM = 30;
+
+    public function catatPembayaran(Pesanan $pesanan, MetodeBayar $metode, ?Pengguna $aktor = null): Pesanan
+    {
+        $versi = $pesanan->fresh()?->versi ?? $pesanan->versi;
+        $uangDiterima = $metode === MetodeBayar::Tunai ? $pesanan->total : null;
+        $kasir = app(CashierService::class);
+
+        if ($pesanan->status === StatusPesanan::MenungguBayar) {
+            return $kasir->terimaPembayaran($pesanan, $metode, $uangDiterima, $versi, $aktor);
+        }
+
+        return $kasir->tandaiLunas($pesanan, $metode, $versi, $uangDiterima, $aktor);
+    }
+
     /**
      * Buat pesanan baru (dari QR pelanggan atau POS Kasir).
      *
      * @param  array<int, array{menu_item_id: int, varian_id?: int|null, jumlah: int, catatan?: string|null}>  $items
      */
     public function buat(
-        Meja $meja,
+        ?Meja $meja,
         string $namaPemesan,
         array $items,
         SumberPesanan $sumber,
         ?Pengguna $aktor = null,
-        ?int $sesiKasId = null,
         bool $isUji = false,
     ): Pesanan {
         $namaPemesan = trim($namaPemesan);
 
         $this->validasiDasarPesanan($namaPemesan, $items);
 
-        return DB::transaction(function () use ($meja, $namaPemesan, $items, $sumber, $aktor, $sesiKasId, $isUji): Pesanan {
+        return DB::transaction(function () use (
+            $meja,
+            $namaPemesan,
+            $items,
+            $sumber,
+            $aktor,
+            $isUji,
+        ): Pesanan {
             $itemSiapSimpan = $this->siapkanDanValidasiItem($items);
             $total = $itemSiapSimpan->sum(fn (array $row): int => $row['harga_satuan'] * $row['jumlah']);
 
             $nomorPesanan = $this->ambilNomorPesananBerikutnya();
 
+            $status = StatusPesanan::MenungguBayar;
+            $statusBayar = StatusBayar::BelumBayar;
+            $buatTiket = false;
+
+            if ($sumber === SumberPesanan::Qr && ! Pengaturan::wajibBayarDulu()) {
+                $status = StatusPesanan::Dikonfirmasi;
+                $statusBayar = StatusBayar::BelumBayar;
+                $buatTiket = true;
+            }
+
             $pesanan = Pesanan::create([
                 'nomor_pesanan' => $nomorPesanan,
-                'meja_id' => $meja->id,
+                'meja_id' => $meja?->id,
                 'nama_pemesan' => $namaPemesan,
                 'sumber' => $sumber,
-                'status' => $sumber === SumberPesanan::Kasir
-                    ? StatusPesanan::Dikonfirmasi
-                    : StatusPesanan::MenungguKonfirmasi,
-                'status_bayar' => StatusBayar::BelumBayar,
+                'status' => $status,
+                'status_bayar' => $statusBayar,
                 'metode_bayar' => null,
                 'total' => $total,
-                'sesi_kas_id' => $sesiKasId,
+                'uang_diterima' => null,
+                'kembalian' => null,
+                'versi' => 1,
+                'token_publik' => Pesanan::buatTokenPublikUnik(),
+                'kode_pendek' => Pesanan::buatKodePendekUnik(),
+                'dibayar_pada' => null,
+                'dibayar_oleh' => null,
                 'dibuat_oleh' => $sumber === SumberPesanan::Kasir ? $aktor?->id : null,
                 'alasan_batal' => null,
                 'is_uji' => $isUji,
@@ -77,7 +111,7 @@ class OrderService
                 ]);
             }
 
-            if ($sumber === SumberPesanan::Kasir) {
+            if ($buatTiket) {
                 $this->buatTiketPerStasiun($pesanan);
                 $this->setelahKonfirmasi($pesanan);
             }
@@ -88,57 +122,28 @@ class OrderService
                 entitasId: $pesanan->id,
                 detail: [
                     'nomor_pesanan' => $pesanan->nomor_pesanan,
-                    'meja_id' => $meja->id,
+                    'meja_id' => $meja?->id,
                     'sumber' => $sumber->value,
+                    'status' => $status->value,
+                    'status_bayar' => $statusBayar->value,
                     'total' => $total,
+                    'is_uji' => $isUji,
                 ],
                 pengguna: $aktor,
             );
 
-            return $pesanan->fresh(['itemPesanan', 'tiket', 'meja']) ?? $pesanan;
-        });
-    }
+            $pesananSegar = $pesanan->fresh(['itemPesanan', 'tiket', 'meja']) ?? $pesanan;
 
-    /**
-     * Konfirmasi pesanan menunggu_konfirmasi dan buat tiket per stasiun.
-     */
-    public function konfirmasi(Pesanan $pesanan, ?Pengguna $aktor = null): Pesanan
-    {
-        return DB::transaction(function () use ($pesanan, $aktor): Pesanan {
-            $terkunci = Pesanan::query()
-                ->whereKey($pesanan->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($terkunci->status !== StatusPesanan::MenungguKonfirmasi) {
-                throw ValidationException::withMessages([
-                    'pesanan' => 'Hanya pesanan berstatus menunggu konfirmasi yang dapat dikonfirmasi.',
-                ]);
+            if ($buatTiket) {
+                DB::afterCommit(fn () => app(SinkronAppsScript::class)->catat('status_pesanan_berubah', $pesananSegar));
             }
 
-            $terkunci->update([
-                'status' => StatusPesanan::Dikonfirmasi,
-            ]);
-
-            $this->buatTiketPerStasiun($terkunci);
-            $this->setelahKonfirmasi($terkunci);
-
-            LogService::catat(
-                aksi: 'konfirmasi_pesanan',
-                entitas: 'pesanan',
-                entitasId: $terkunci->id,
-                detail: [
-                    'nomor_pesanan' => $terkunci->nomor_pesanan,
-                ],
-                pengguna: $aktor,
-            );
-
-            return $terkunci->fresh(['itemPesanan', 'tiket', 'meja']) ?? $terkunci;
+            return $pesananSegar;
         });
     }
 
     /**
-     * Ubah item / nama pemesan pada pesanan.
+     * Ubah item / nama pemesan pada pesanan (menaikkan versi & hitung ulang total).
      *
      * @param  array<int, array{menu_item_id: int, varian_id?: int|null, jumlah: int, catatan?: string|null}>  $items
      */
@@ -172,8 +177,34 @@ class OrderService
                 ]);
             }
 
+            if (
+                $aktor === null
+                && ($terkunci->sumber !== SumberPesanan::Qr || $terkunci->status_bayar !== StatusBayar::BelumBayar)
+            ) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan yang sudah dibayar atau diproses tidak dapat diubah.',
+                ]);
+            }
+
+            if ($aktor !== null && $terkunci->status_bayar === StatusBayar::Lunas) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan yang sudah dibayar tidak dapat diubah.',
+                ]);
+            }
+
+            if ($terkunci->tiket()->where('status', '!=', StatusTiket::Baru->value)->exists()) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan tidak dapat diubah karena tiket sudah diterima dapur.',
+                ]);
+            }
+
             $itemSiapSimpan = $this->siapkanDanValidasiItem($items);
             $total = $itemSiapSimpan->sum(fn (array $row): int => $row['harga_satuan'] * $row['jumlah']);
+            $perluBuatUlangTiket = $terkunci->status === StatusPesanan::Dikonfirmasi && $terkunci->tiket()->exists();
+
+            if ($perluBuatUlangTiket) {
+                $this->setelahBatal($terkunci, true);
+            }
 
             $terkunci->itemPesanan()->delete();
 
@@ -191,14 +222,18 @@ class OrderService
                 ]);
             }
 
+            $versiBaru = $terkunci->versi + 1;
+
             $terkunci->update([
                 'nama_pemesan' => $namaPemesan,
                 'total' => $total,
+                'versi' => $versiBaru,
             ]);
 
-            if ($terkunci->status === StatusPesanan::Dikonfirmasi) {
+            if ($perluBuatUlangTiket) {
                 $terkunci->tiket()->delete();
                 $this->buatTiketPerStasiun($terkunci);
+                $this->setelahKonfirmasi($terkunci);
             }
 
             LogService::catat(
@@ -209,6 +244,7 @@ class OrderService
                     'nomor_pesanan' => $terkunci->nomor_pesanan,
                     'alasan' => $alasan,
                     'total' => $total,
+                    'versi' => $versiBaru,
                 ],
                 pengguna: $aktor,
             );
@@ -246,10 +282,29 @@ class OrderService
                 ]);
             }
 
-            $statusSebelumBatal = $terkunci->status;
-            $tiketBelumDiterima = $terkunci->tiket()->exists()
-                && ! $terkunci->tiket()->where('status', '!=', StatusTiket::Baru->value)->exists();
-            $perluKembalikanStok = $statusSebelumBatal === StatusPesanan::Dikonfirmasi && $tiketBelumDiterima;
+            if (
+                $aktor === null
+                && ($terkunci->sumber !== SumberPesanan::Qr || $terkunci->status_bayar !== StatusBayar::BelumBayar)
+            ) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan yang sudah dibayar atau diproses tidak dapat dibatalkan oleh pelanggan.',
+                ]);
+            }
+
+            $tiketSudahDiterima = $terkunci->tiket()
+                ->where('status', '!=', StatusTiket::Baru->value)
+                ->exists();
+
+            if ($aktor === null && $tiketSudahDiterima) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan tidak dapat dibatalkan karena tiket sudah diterima atau diproses dapur.',
+                ]);
+            }
+
+            $perluKembalikanStok = $terkunci->status === StatusPesanan::Dikonfirmasi
+                && $terkunci->tiket()->exists()
+                && ! $tiketSudahDiterima;
+            $uangDikembalikanManual = $terkunci->status_bayar === StatusBayar::Lunas;
 
             $terkunci->update([
                 'status' => StatusPesanan::Dibatalkan,
@@ -266,64 +321,25 @@ class OrderService
                     'nomor_pesanan' => $terkunci->nomor_pesanan,
                     'alasan' => $alasanFinal,
                     'kembalikan_stok' => $perluKembalikanStok,
+                    'uang_dikembalikan_manual' => $uangDikembalikanManual,
+                    'total_dikembalikan' => $uangDikembalikanManual ? $terkunci->total : 0,
                 ],
                 pengguna: $aktor,
             );
 
-            return $terkunci->fresh(['itemPesanan', 'tiket', 'meja']) ?? $terkunci;
+            $pesananSegar = $terkunci->fresh(['itemPesanan', 'tiket', 'meja']) ?? $terkunci;
+            DB::afterCommit(fn () => app(SinkronAppsScript::class)->catat('pesanan_dibatalkan', $pesananSegar));
+
+            return $pesananSegar;
         });
     }
 
     /**
-     * Catat pembayaran pesanan (tunai atau transfer) menjadi lunas.
+     * Pesanan menjadi selesai bila semua tiketnya sudah diantar.
      */
-    public function catatPembayaran(Pesanan $pesanan, MetodeBayar $metodeBayar, ?Pengguna $aktor = null): Pesanan
+    public function cekSelesai(Pesanan $pesanan, ?Pengguna $aktor = null, bool $catatSinkron = true): Pesanan
     {
-        return DB::transaction(function () use ($pesanan, $metodeBayar, $aktor): Pesanan {
-            $terkunci = Pesanan::query()
-                ->whereKey($pesanan->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($terkunci->status === StatusPesanan::Dibatalkan) {
-                throw ValidationException::withMessages([
-                    'pesanan' => 'Pesanan yang dibatalkan tidak dapat dibayar.',
-                ]);
-            }
-
-            $sesiTerbuka = SesiKas::query()
-                ->whereNull('waktu_tutup')
-                ->orderByDesc('id')
-                ->first();
-
-            $terkunci->update([
-                'metode_bayar' => $metodeBayar,
-                'status_bayar' => StatusBayar::Lunas,
-                'sesi_kas_id' => $sesiTerbuka !== null ? $sesiTerbuka->id : $terkunci->sesi_kas_id,
-            ]);
-
-            LogService::catat(
-                aksi: 'catat_pembayaran',
-                entitas: 'pesanan',
-                entitasId: $terkunci->id,
-                detail: [
-                    'nomor_pesanan' => $terkunci->nomor_pesanan,
-                    'metode_bayar' => $metodeBayar->value,
-                    'total' => $terkunci->total,
-                ],
-                pengguna: $aktor,
-            );
-
-            return $this->cekSelesai($terkunci, $aktor);
-        });
-    }
-
-    /**
-     * Pesanan menjadi selesai bila semua tiketnya diantar DAN status_bayar lunas.
-     */
-    public function cekSelesai(Pesanan $pesanan, ?Pengguna $aktor = null): Pesanan
-    {
-        return DB::transaction(function () use ($pesanan, $aktor): Pesanan {
+        return DB::transaction(function () use ($pesanan, $aktor, $catatSinkron): Pesanan {
             $terkunci = Pesanan::query()
                 ->whereKey($pesanan->id)
                 ->lockForUpdate()
@@ -331,7 +347,6 @@ class OrderService
 
             if (
                 $terkunci->status === StatusPesanan::Dikonfirmasi
-                && $terkunci->status_bayar === StatusBayar::Lunas
                 && $terkunci->tiket()->exists()
                 && ! $terkunci->tiket()->where('status', '!=', StatusTiket::Diantar->value)->exists()
             ) {
@@ -348,10 +363,56 @@ class OrderService
                     ],
                     pengguna: $aktor,
                 );
+
+                $pesananSegar = $terkunci->fresh(['itemPesanan', 'tiket', 'meja']) ?? $terkunci;
+                if ($catatSinkron) {
+                    DB::afterCommit(fn () => app(SinkronAppsScript::class)->catat('status_pesanan_berubah', $pesananSegar));
+                }
+
+                return $pesananSegar;
             }
 
             return $terkunci->fresh(['itemPesanan', 'tiket', 'meja']) ?? $terkunci;
         });
+    }
+
+    public function buatTiketPerStasiun(Pesanan $pesanan): void
+    {
+        if (
+            $pesanan->status_bayar !== StatusBayar::Lunas
+            && ! ($pesanan->sumber === SumberPesanan::Qr && ! Pengaturan::wajibBayarDulu())
+        ) {
+            throw ValidationException::withMessages([
+                'pesanan' => 'Tiket hanya dapat dibuat setelah pembayaran diterima.',
+            ]);
+        }
+
+        if ($pesanan->tiket()->exists()) {
+            return;
+        }
+
+        $itemList = $pesanan->itemPesanan()->with('menuItem')->get();
+        $sekarang = now();
+
+        $grupStasiun = $itemList->groupBy(fn (ItemPesanan $item): string => $item->menuItem->stasiun->value);
+
+        foreach ($grupStasiun as $stasiun => $itemsStasiun) {
+            $tiket = Tiket::create([
+                'pesanan_id' => $pesanan->id,
+                'stasiun' => $stasiun,
+                'status' => StatusTiket::Baru,
+                'waktu_baru' => $sekarang,
+            ]);
+
+            ItemPesanan::query()
+                ->whereIn('id', $itemsStasiun->pluck('id'))
+                ->update(['tiket_id' => $tiket->id]);
+        }
+    }
+
+    public function jalankanHookKonfirmasi(Pesanan $pesanan): void
+    {
+        $this->setelahKonfirmasi($pesanan);
     }
 
     /**
@@ -365,22 +426,34 @@ class OrderService
             ]);
         }
 
+        if (mb_strlen($namaPemesan) > 100) {
+            throw ValidationException::withMessages([
+                'nama_pemesan' => 'Nama pemesan maksimal 100 karakter.',
+            ]);
+        }
+
         if ($items === []) {
             throw ValidationException::withMessages([
                 'items' => 'Minimal harus memesan 1 item.',
             ]);
         }
+
+        if (count($items) > self::MAKSIMAL_BARIS_ITEM) {
+            throw ValidationException::withMessages([
+                'items' => 'Maksimal '.self::MAKSIMAL_BARIS_ITEM.' baris item dalam satu pesanan.',
+            ]);
+        }
     }
 
     /**
-     * Validasi BR-02 (sold_out & aktif) dan bekukan nama + harga item.
+     * Validasi aktif/sold_out/varian dan bekukan nama + harga item.
      *
      * @param  array<int, array{menu_item_id: int, varian_id?: int|null, jumlah: int, catatan?: string|null}>  $items
      * @return Collection<int, array{menu_item_id: int, varian_id: int|null, nama_item: string, nama_varian: string|null, jumlah: int, harga_satuan: int, catatan: string|null}>
      */
     private function siapkanDanValidasiItem(array $items): Collection
     {
-        return collect($items)->map(function (array $row, int $index): array {
+        return collect($items)->values()->map(function (array $row, int $index): array {
             $jumlah = (int) $row['jumlah'];
             if ($jumlah < 1) {
                 throw ValidationException::withMessages([
@@ -458,43 +531,16 @@ class OrderService
         return 'ORD-'.str_pad((string) $angkaBerikutnya, 4, '0', STR_PAD_LEFT);
     }
 
-    private function buatTiketPerStasiun(Pesanan $pesanan): void
+    protected function setelahKonfirmasi(Pesanan $pesanan): void
     {
-        $itemList = $pesanan->itemPesanan()->with('menuItem')->get();
-        $sekarang = now();
-
-        $grupStasiun = $itemList->groupBy(fn (ItemPesanan $item): string => $item->menuItem->stasiun->value);
-
-        foreach ($grupStasiun as $stasiun => $itemsStasiun) {
-            $tiket = Tiket::create([
-                'pesanan_id' => $pesanan->id,
-                'stasiun' => $stasiun,
-                'status' => StatusTiket::Baru,
-                'waktu_baru' => $sekarang,
-            ]);
-
-            ItemPesanan::query()
-                ->whereIn('id', $itemsStasiun->pluck('id'))
-                ->update(['tiket_id' => $tiket->id]);
+        if (class_exists(StockService::class)) {
+            app(StockService::class)->potong($pesanan);
         }
     }
 
-    /**
-     * Hook setelah pesanan dikonfirmasi dan tiket dibuat.
-     * Pemotongan stok (StockService) dan notifikasi Telegram (TelegramService) akan dihubungkan di sini pada modul berikutnya.
-     */
-    protected function setelahKonfirmasi(Pesanan $pesanan): void
-    {
-        app(StockService::class)->potong($pesanan);
-    }
-
-    /**
-     * Hook setelah pesanan dibatalkan (void).
-     * Pengembalian stok (StockService) bila tiket belum diterima akan dihubungkan di sini pada modul berikutnya.
-     */
     protected function setelahBatal(Pesanan $pesanan, bool $kembalikanStok): void
     {
-        if ($kembalikanStok) {
+        if ($kembalikanStok && class_exists(StockService::class)) {
             app(StockService::class)->kembalikan($pesanan);
         }
     }

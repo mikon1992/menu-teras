@@ -141,7 +141,7 @@ class PesananDanMenuTest extends TestCase
     public function test_ac03_br01_pesanan_wajib_minimal_satu_item_dan_nama_pemesan(): void
     {
         $this->post(route('publik.pesanan.store'), [
-            'meja_id' => $this->meja->id,
+            'kode_meja' => $this->meja->kode_qr,
             'nama_pemesan' => '',
             'items' => [],
         ])->assertSessionHasErrors(['nama_pemesan', 'items']);
@@ -157,7 +157,7 @@ class PesananDanMenuTest extends TestCase
     public function test_ac04_br02_menolak_item_sold_out_saat_dikirim(): void
     {
         $this->post(route('publik.pesanan.store'), [
-            'meja_id' => $this->meja->id,
+            'kode_meja' => $this->meja->kode_qr,
             'nama_pemesan' => 'Andi',
             'items' => [
                 [
@@ -190,6 +190,7 @@ class PesananDanMenuTest extends TestCase
 
         $this->assertSame('ORD-0101', $pesananQr->nomor_pesanan);
         $this->assertSame(StatusPesanan::MenungguKonfirmasi, $pesananQr->status);
+        $this->assertCount(0, $pesananQr->tiket);
         $this->assertNull($pesananQr->dibuat_oleh);
         $this->assertSame(50000, $pesananQr->total);
         $this->assertSame('Es Kopi Susu', $pesananQr->itemPesanan->first()->nama_item);
@@ -207,8 +208,12 @@ class PesananDanMenuTest extends TestCase
         );
 
         $this->assertSame('ORD-0102', $pesananKasir->nomor_pesanan);
-        $this->assertSame(StatusPesanan::Dikonfirmasi, $pesananKasir->status);
+        $this->assertSame(StatusPesanan::MenungguBayar, $pesananKasir->status);
         $this->assertSame($this->kasir->id, $pesananKasir->dibuat_oleh);
+        $this->assertCount(0, $pesananKasir->tiket);
+
+        $pesananKasir = $service->catatPembayaran($pesananKasir, MetodeBayar::Transfer, $this->kasir);
+        $this->assertSame(StatusPesanan::Dikonfirmasi, $pesananKasir->status);
         $this->assertCount(1, $pesananKasir->tiket);
         $this->assertDatabaseHas('log_aktivitas', [
             'aksi' => 'buat_pesanan',
@@ -217,7 +222,7 @@ class PesananDanMenuTest extends TestCase
         ]);
     }
 
-    public function test_ac06_konfirmasi_pesanan_membuat_tiket_per_stasiun_dan_isi_tiket_id(): void
+    public function test_ac06_pembayaran_membuat_tiket_per_stasiun_dan_isi_tiket_id(): void
     {
         $service = app(OrderService::class);
 
@@ -231,7 +236,7 @@ class PesananDanMenuTest extends TestCase
             sumber: SumberPesanan::Qr,
         );
 
-        $dikonfirmasi = $service->konfirmasi($pesanan, $this->kasir);
+        $dikonfirmasi = $service->catatPembayaran($pesanan, MetodeBayar::Transfer, $this->kasir);
 
         $this->assertSame(StatusPesanan::Dikonfirmasi, $dikonfirmasi->status);
         $this->assertCount(2, $dikonfirmasi->tiket);
@@ -249,16 +254,16 @@ class PesananDanMenuTest extends TestCase
         }
 
         $this->assertDatabaseHas('log_aktivitas', [
-            'aksi' => 'konfirmasi_pesanan',
+            'aksi' => 'terima_pembayaran',
             'entitas' => 'pesanan',
             'entitas_id' => $pesanan->id,
         ]);
     }
 
-    public function test_ac07_br03_pelanggan_hanya_bisa_ubah_batal_dalam_1_menit_sebelum_tiket_diterima(): void
+    public function test_ac07_pelanggan_bisa_ubah_dan_batal_selama_pesanan_belum_dibayar(): void
     {
         $this->post(route('publik.pesanan.store'), [
-            'meja_id' => $this->meja->id,
+            'kode_meja' => $this->meja->kode_qr,
             'nama_pemesan' => 'Dewi',
             'items' => [
                 ['menu_item_id' => $this->kopi->id, 'jumlah' => 1],
@@ -277,33 +282,20 @@ class PesananDanMenuTest extends TestCase
 
         $this->assertSame(40000, $pesanan->fresh()->total);
 
-        // Lewat 1 menit -> pelanggan ditolak (403)
+        // Batas perubahan tidak bergantung pada waktu selama pesanan belum dibayar.
         $this->travel(65)->seconds();
 
         $this->post(route('publik.pesanan.batal', $pesanan))
-            ->assertForbidden();
-
-        // Kasir tetap bisa membatalkan dengan alasan wajib
-        $this->actingAs($this->kasir)
-            ->post(route('pos.pesanan.batal', $pesanan), [
-                'alasan' => '',
-            ])
-            ->assertSessionHasErrors('alasan');
-
-        $this->actingAs($this->kasir)
-            ->post(route('pos.pesanan.batal', $pesanan), [
-                'alasan' => 'Pelanggan minta batal di kasir',
-            ])
-            ->assertRedirect(route('pos.index'));
+            ->assertRedirect(route('publik.pesanan.show', $pesanan));
 
         $this->assertSame(StatusPesanan::Dibatalkan, $pesanan->fresh()->status);
-        $this->assertSame('Pelanggan minta batal di kasir', $pesanan->fresh()->alasan_batal);
+        $this->assertSame('Dibatalkan oleh pelanggan', $pesanan->fresh()->alasan_batal);
     }
 
     public function test_ac07_pelanggan_ditolak_jika_tiket_sudah_diterima_meski_kurang_dari_1_menit(): void
     {
         $this->post(route('publik.pesanan.store'), [
-            'meja_id' => $this->meja->id,
+            'kode_meja' => $this->meja->kode_qr,
             'nama_pemesan' => 'Fajar',
             'items' => [
                 ['menu_item_id' => $this->kopi->id, 'jumlah' => 1],
@@ -311,14 +303,14 @@ class PesananDanMenuTest extends TestCase
         ])->assertRedirect();
 
         $pesanan = Pesanan::firstOrFail();
-        app(OrderService::class)->konfirmasi($pesanan, $this->kasir);
+        app(OrderService::class)->catatPembayaran($pesanan, MetodeBayar::Transfer, $this->kasir);
         $pesanan->tiket()->update(['status' => StatusTiket::Diterima->value, 'waktu_diterima' => now()]);
 
         $this->post(route('publik.pesanan.batal', $pesanan))
             ->assertForbidden();
     }
 
-    public function test_ac08_kasir_pos_konfirmasi_dan_catat_pembayaran_tunai_atau_transfer(): void
+    public function test_ac08_kasir_menerima_pembayaran_transfer_dan_tunai(): void
     {
         $service = app(OrderService::class);
         $pesananQr = $service->buat($this->meja, 'Hendra', [
@@ -326,14 +318,9 @@ class PesananDanMenuTest extends TestCase
         ], SumberPesanan::Qr);
 
         $this->actingAs($this->kasir)
-            ->post(route('pos.pesanan.konfirmasi', $pesananQr))
-            ->assertRedirect(route('pos.index'));
-
-        $this->assertSame(StatusPesanan::Dikonfirmasi, $pesananQr->fresh()->status);
-
-        $this->actingAs($this->kasir)
             ->post(route('pos.pesanan.bayar', $pesananQr), [
                 'metode_bayar' => MetodeBayar::Transfer->value,
+                'versi' => $pesananQr->versi,
             ])
             ->assertRedirect(route('pos.index'));
 

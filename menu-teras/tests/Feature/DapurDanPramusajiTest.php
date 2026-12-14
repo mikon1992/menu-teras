@@ -105,7 +105,8 @@ class DapurDanPramusajiTest extends TestCase
 
     private function buatPesananDuaStasiun(): Pesanan
     {
-        return app(OrderService::class)->buat(
+        $orderService = app(OrderService::class);
+        $pesanan = $orderService->buat(
             meja: $this->meja,
             namaPemesan: 'Tamu Teras',
             items: [
@@ -115,6 +116,8 @@ class DapurDanPramusajiTest extends TestCase
             sumber: SumberPesanan::Kasir,
             aktor: $this->kasir,
         );
+
+        return $orderService->catatPembayaran($pesanan, MetodeBayar::Transfer, $this->kasir);
     }
 
     public function test_ac16_transisi_berurutan_br05_dan_tolak_lompat_atau_mundur(): void
@@ -276,9 +279,7 @@ class DapurDanPramusajiTest extends TestCase
     public function test_ac20_observer_tiket_dan_cek_selesai_pesanan(): void
     {
         $ticketService = app(TicketService::class);
-        $orderService = app(OrderService::class);
-
-        // Skenario A: Semua tiket diantar dulu, baru pembayaran dicatat
+        // Skenario A: Tiket dibuat setelah lunas; pesanan selesai setelah semua diantar.
         $pesananA = $this->buatPesananDuaStasiun();
         foreach ($pesananA->tiket as $tiket) {
             $t = $ticketService->ubahStatus($tiket, StatusTiket::Diterima);
@@ -287,16 +288,11 @@ class DapurDanPramusajiTest extends TestCase
             $ticketService->tandaiDiantar($t, $this->pramusaji);
         }
 
-        // Belum lunas -> tetap dikonfirmasi
-        $this->assertSame(StatusPesanan::Dikonfirmasi, $pesananA->fresh()->status);
-
-        // Catat bayar lunas -> otomatis selesai
-        $orderService->catatPembayaran($pesananA, MetodeBayar::Tunai, $this->kasir);
+        // Status selesai otomatis setelah seluruh tiket diantar.
         $this->assertSame(StatusPesanan::Selesai, $pesananA->fresh()->status);
 
-        // Skenario B: Lunas dulu, tiket terakhir diantar baru menjadi selesai
+        // Skenario B: Pesanan tetap dikonfirmasi sampai tiket terakhir diantar.
         $pesananB = $this->buatPesananDuaStasiun();
-        $orderService->catatPembayaran($pesananB, MetodeBayar::Transfer, $this->kasir);
         $this->assertSame(StatusPesanan::Dikonfirmasi, $pesananB->fresh()->status);
 
         /** @var Tiket $tiketBaristaB */

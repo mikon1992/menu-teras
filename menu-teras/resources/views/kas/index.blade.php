@@ -92,7 +92,7 @@
                                 @foreach ($pesananTanpaBukti as $p)
                                     <li>
                                         <span class="font-mono font-semibold">{{ $p->nomor_pesanan }}</span>
-                                        (Meja {{ $p->meja->nomor }}, Rp {{ number_format($p->total, 0, ',', '.') }})
+                                        (Meja {{ $p->meja?->nomor ?? '-' }}, Rp {{ number_format($p->total, 0, ',', '.') }})
                                     </li>
                                 @endforeach
                             </ul>

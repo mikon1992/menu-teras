@@ -20,6 +20,7 @@ return new class extends Migration
             $table->timestamp('waktu_diantar')->nullable();
             $table->timestamps();
 
+            $table->index('pesanan_id');
             $table->index(['stasiun', 'status']);
         });
     }

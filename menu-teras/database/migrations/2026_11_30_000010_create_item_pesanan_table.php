@@ -20,6 +20,11 @@ return new class extends Migration
             $table->unsignedBigInteger('harga_satuan');
             $table->text('catatan')->nullable();
             $table->timestamps();
+
+            $table->index('pesanan_id');
+            $table->index('tiket_id');
+            $table->index('menu_item_id');
+            $table->index('varian_id');
         });
     }
 

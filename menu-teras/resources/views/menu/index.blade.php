@@ -4,6 +4,8 @@
 
 @section('content')
     <div class="space-y-8">
+        @include('partials.nav.menu')
+
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-xl font-semibold text-stone-900">Kelola Menu & Jam Buka</h1>

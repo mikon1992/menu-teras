@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -38,6 +39,15 @@ class MenuItem extends Model
             'sold_out' => 'boolean',
             'aktif' => 'boolean',
         ];
+    }
+
+    public function fotoUrl(): ?string
+    {
+        $path = $this->getAttribute('foto_path');
+
+        return is_string($path) && $path !== ''
+            ? Storage::disk('public')->url($path)
+            : null;
     }
 
     /** @return BelongsTo<KategoriMenu, $this> */

@@ -23,7 +23,7 @@ class TiketObserver
             '[TIKET BARU - %s] Pesanan %s | Meja %s (%s)',
             strtoupper($tiket->stasiun->value),
             $tiket->pesanan->nomor_pesanan,
-            $tiket->pesanan->meja->nomor,
+            $tiket->pesanan->meja?->nomor ?? '-',
             $tiket->pesanan->nama_pemesan,
         );
 
@@ -58,7 +58,7 @@ class TiketObserver
             $pesan = sprintf(
                 '[SIAP ANTAR] Pesanan %s | Meja %s (%s) | Stasiun %s',
                 $tiket->pesanan->nomor_pesanan,
-                $tiket->pesanan->meja->nomor,
+                $tiket->pesanan->meja?->nomor ?? '-',
                 $tiket->pesanan->nama_pemesan,
                 strtoupper($tiket->stasiun->value),
             );

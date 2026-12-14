@@ -24,6 +24,8 @@ class CatatPembayaranRequest extends FormRequest
     {
         return [
             'metode_bayar' => ['required', Rule::enum(MetodeBayar::class)],
+            'versi' => ['required', 'integer', 'min:1'],
+            'uang_diterima' => ['nullable', 'integer', 'min:0'],
         ];
     }
 
@@ -34,6 +36,9 @@ class CatatPembayaranRequest extends FormRequest
     {
         return [
             'metode_bayar.required' => 'Metode pembayaran wajib dipilih.',
+            'versi.required' => 'Versi pesanan wajib dikirim.',
+            'uang_diterima.integer' => 'Nominal uang diterima harus berupa angka.',
+            'uang_diterima.min' => 'Nominal uang diterima tidak boleh negatif.',
         ];
     }
 }

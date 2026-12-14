@@ -40,7 +40,7 @@ class KirimPengingatTiketTelat extends Command
                 $tiket->id,
                 strtoupper($tiket->stasiun->value),
                 $tiket->pesanan->nomor_pesanan,
-                $tiket->pesanan->meja->nomor,
+                $tiket->pesanan->meja?->nomor ?? '-',
             );
 
             $telegramService->antrekan(GrupTelegram::Pengingat, $tiket, $pesan);

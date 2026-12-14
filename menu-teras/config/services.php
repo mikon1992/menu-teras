@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'apps_script' => [
+        'webhook_url' => env('APPS_SCRIPT_WEBHOOK_URL'),
+    ],
+
 ];

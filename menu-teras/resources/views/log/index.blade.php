@@ -51,7 +51,7 @@
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <span class="font-mono text-sm font-bold text-stone-900">{{ $pesanan->nomor_pesanan }}</span>
-                                        <span class="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-700">Meja {{ $pesanan->meja->nomor }}</span>
+                                        <span class="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-700">Meja {{ $pesanan->meja?->nomor ?? '-' }}</span>
                                         <span class="text-xs text-stone-500">{{ $pesanan->nama_pemesan }}</span>
                                     </div>
                                     <div class="mt-2 space-y-1 text-xs">

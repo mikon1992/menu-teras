@@ -56,6 +56,9 @@ class TicketService
 
             $terkunci->update($payload);
 
+            $pesananSegar = $terkunci->pesanan->fresh(['meja', 'itemPesanan', 'tiket']) ?? $terkunci->pesanan;
+            DB::afterCommit(fn () => app(SinkronAppsScript::class)->catat('status_pesanan_berubah', $pesananSegar));
+
             return $terkunci->fresh(['pesanan.meja', 'itemPesanan']) ?? $terkunci;
         });
     }
@@ -90,7 +93,8 @@ class TicketService
                 'waktu_diantar' => now(),
             ]);
 
-            $this->orderService->cekSelesai($terkunci->pesanan, $aktor);
+            $pesananSegar = $this->orderService->cekSelesai($terkunci->pesanan, $aktor, catatSinkron: false);
+            DB::afterCommit(fn () => app(SinkronAppsScript::class)->catat('status_pesanan_berubah', $pesananSegar));
 
             return $terkunci->fresh(['pesanan.meja', 'itemPesanan']) ?? $terkunci;
         });

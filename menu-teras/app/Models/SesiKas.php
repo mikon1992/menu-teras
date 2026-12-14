@@ -49,12 +49,6 @@ class SesiKas extends Model
         return $this->belongsTo(Pengguna::class, 'kasir_id');
     }
 
-    /** @return HasMany<Pesanan, $this> */
-    public function pesanan(): HasMany
-    {
-        return $this->hasMany(Pesanan::class, 'sesi_kas_id');
-    }
-
     /** @return HasMany<TransaksiKeuangan, $this> */
     public function transaksiKeuangan(): HasMany
     {

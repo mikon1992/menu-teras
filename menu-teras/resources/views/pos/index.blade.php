@@ -13,6 +13,10 @@
                class="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">
                 Buka / Tutup Kas Laci
             </a>
+            <a href="{{ route('pos.scan') }}"
+               class="rounded-lg bg-stone-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-stone-800">
+                Pindai / Cari Pesanan
+            </a>
         </div>
 
         @if ($errors->any())
@@ -72,6 +76,12 @@
                     </div>
 
                     <div>
+                        <label class="block text-xs font-medium text-stone-700 mb-1">Uang Tunai Diterima (Opsional)</label>
+                        <input name="uang_diterima" type="number" min="0" step="1"
+                               class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-medium text-stone-700 mb-1">Catatan (Opsional)</label>
                         <input name="items[0][catatan]" type="text" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
                     </div>
@@ -123,7 +133,7 @@
                                     <div class="flex items-center gap-2">
                                         <span class="font-mono text-sm font-bold text-stone-900">{{ $pesanan->nomor_pesanan }}</span>
                                         <span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700">
-                                            Meja {{ $pesanan->meja->nomor }}
+                                            Meja {{ $pesanan->meja?->nomor ?? '-' }}
                                         </span>
                                         <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
                                             {{ str_replace('_', ' ', ucfirst($pesanan->status->value)) }}
@@ -151,15 +161,6 @@
                                 </div>
 
                                 <div class="flex flex-wrap items-center gap-2">
-                                    @can('konfirmasi', $pesanan)
-                                        <form method="POST" action="{{ route('pos.pesanan.konfirmasi', $pesanan) }}">
-                                            @csrf
-                                            <button type="submit" class="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800">
-                                                Konfirmasi
-                                            </button>
-                                        </form>
-                                    @endcan
-
                                     @can('ubah', $pesanan)
                                         <a href="{{ route('pos.pesanan.edit', $pesanan) }}"
                                            class="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100">
@@ -168,19 +169,10 @@
                                     @endcan
 
                                     @can('bayar', $pesanan)
-                                        @if ($pesanan->status_bayar->value !== 'lunas')
-                                            <form method="POST" action="{{ route('pos.pesanan.bayar', $pesanan) }}" class="inline-flex items-center gap-1">
-                                                @csrf
-                                                <select name="metode_bayar" class="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs">
-                                                    @foreach ($metodeBayarList as $metode)
-                                                        <option value="{{ $metode->value }}">{{ ucfirst($metode->value) }}</option>
-                                                    @endforeach
-                                                </select>
-                                                <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800">
-                                                    Catat Lunas
-                                                </button>
-                                            </form>
-                                        @endif
+                                        <a href="{{ route('pos.bayar.show', $pesanan->token_publik) }}"
+                                           class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800">
+                                            Terima Pembayaran
+                                        </a>
                                     @endcan
 
                                     @can('batal', $pesanan)

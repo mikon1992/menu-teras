@@ -213,8 +213,8 @@ class KasDanBuktiTransferTest extends TestCase
         ], SumberPesanan::Kasir, $this->kasir);
         $orderService->catatPembayaran($pesananTransfer, MetodeBayar::Transfer, $this->kasir);
 
-        // Kaitkan otomatis ke sesi terbuka
-        $this->assertSame($sesi->id, $pesananTransfer->fresh()->sesi_kas_id);
+        // Pesanan tidak memiliki sesi_kas_id; pembayaran masuk ke sesi berdasarkan waktu.
+        $this->assertTrue($pesananTransfer->fresh()->dibayar_pada->greaterThanOrEqualTo($sesi->waktu_buka));
 
         // Halaman kas menampilkan daftar pesanan transfer tanpa bukti
         $this->actingAs($this->kasir)
